@@ -1,0 +1,165 @@
+Crie uma página pública premium, moderna e altamente profissional para apresentar os serviços e planos da Paiva Tech Solutions e da plataforma Athenas IA.
+
+OBJETIVO:
+A página deve transmitir inovação, tecnologia, inteligência artificial, confiança, credibilidade e alto valor percebido, semelhante ao padrão visual das maiores empresas de tecnologia do mundo.
+
+ESTILO VISUAL:
+- Design futurista e elegante.
+- Interface moderna estilo SaaS Premium.
+- Animações suaves e profissionais.
+- Totalmente responsiva (Desktop, Tablet e Mobile).
+- Visual limpo e sofisticado.
+- Gradientes modernos.
+- Efeitos glassmorphism.
+- Ícones profissionais.
+- Excelente experiência do usuário (UX/UI).
+
+ESTRUTURA DA PÁGINA:
+
+1. HERO SECTION
+- Título impactante.
+- Subtítulo explicando o poder da Athenas IA.
+- Botão "Solicitar Demonstração".
+- Botão "Conhecer Planos".
+- Imagem ou animação tecnológica representando IA.
+
+Exemplo:
+"A Inteligência Artificial que trabalha para sua empresa 24 horas por dia."
+
+2. SOBRE A PLATAFORMA
+Apresentar:
+- O que é a Athenas IA.
+- Como funciona a IA Mãe.
+- Como funcionam as IAs Filhas.
+- Benefícios para empresas.
+
+3. NOSSOS SERVIÇOS
+
+Cards modernos contendo:
+
+- IA para Academias
+- IA para Clínicas
+- IA para Imobiliárias
+- IA para Escritórios
+- IA para Empresas de Serviços
+- IA Personalizada para qualquer negócio
+
+Cada card deve conter:
+- Ícone
+- Nome
+- Descrição
+- Principais benefícios
+
+4. FUNCIONALIDADES
+
+Mostrar em cards:
+
+- Atendimento Inteligente
+- WhatsApp Integrado
+- Agendamentos
+- Gestão de Clientes
+- Relatórios Inteligentes
+- Base de Conhecimento
+- Aprendizagem Contínua
+- Dashboard Administrativo
+- Automações
+- Multiusuários
+- Integração com Sistemas
+
+5. COMO FUNCIONA
+
+Etapa 1:
+Conhecemos sua empresa
+
+Etapa 2:
+Treinamos sua IA Filha
+
+Etapa 3:
+Integramos ao seu sistema
+
+Etapa 4:
+Sua IA começa a trabalhar
+
+Utilizar timeline visual moderna.
+
+6. PLANOS E PREÇOS
+
+Criar tabela moderna destacando:
+
+PLANO START
+- Valor mensal
+- Recursos inclusos
+
+PLANO BUSINESS
+- Valor mensal
+- Recursos inclusos
+
+PLANO ENTERPRISE
+- Valor sob consulta
+- Recursos ilimitados
+
+O plano mais vendido deve possuir destaque visual.
+
+7. COMPARATIVO
+
+Tabela comparando:
+
+Sem IA
+Com Athenas IA
+
+Mostrar ganhos em:
+- Tempo
+- Atendimento
+- Produtividade
+- Conversão
+- Organização
+
+8. DEPOIMENTOS
+
+Cards elegantes com avaliações de clientes.
+
+9. FAQ
+
+Perguntas frequentes:
+- Como funciona?
+- Precisa instalar?
+- Quanto tempo leva?
+- Posso personalizar?
+- A IA aprende?
+
+10. CHAMADA FINAL
+
+Título:
+"Pronto para transformar sua empresa com Inteligência Artificial?"
+
+Botão:
+"Agendar Demonstração"
+
+Botão:
+"Falar com Especialista"
+
+11. RODAPÉ
+
+- Logo Paiva Tech Solutions
+- Links rápidos
+- Redes sociais
+- Política de Privacidade
+- Termos de Uso
+- Contato
+
+REQUISITOS TÉCNICOS:
+
+- Next.js
+- TypeScript
+- TailwindCSS
+- Shadcn/UI
+- Framer Motion
+- SEO otimizado
+- Performance otimizada
+- Acessibilidade completa
+- Dark Mode e Light Mode
+- Código organizado e escalável
+
+OBJETIVO FINAL:
+
+Criar uma landing page de padrão internacional, capaz de transmitir confiança, gerar autoridade, aumentar conversões e posicionar a Athenas IA como uma solução premium de inteligência artificial para empresas.

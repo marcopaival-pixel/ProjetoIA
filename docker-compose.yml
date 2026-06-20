@@ -1,0 +1,83 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: nexus_password # In prod, this comes from Vault
+      POSTGRES_DB: nexusdb
+    networks:
+      - nexus_internal
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    networks:
+      - nexus_internal
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    networks:
+      - nexus_internal
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  ollama:
+    image: ollama/ollama:latest
+    networks:
+      - nexus_internal_secure
+    volumes:
+      - ollama_data:/root/.ollama
+
+
+  gateway:
+    build: 
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    ports:
+      - "8000:8000"
+    networks:
+      - nexus_external
+      - nexus_internal
+    depends_on:
+      - redis
+
+  nexus_shield:
+    build: 
+      context: .
+      dockerfile: services/nexus_shield/Dockerfile
+    networks:
+      - nexus_internal
+
+  ia_guardia:
+    build: 
+      context: .
+      dockerfile: services/ia_guardia/Dockerfile
+    networks:
+      - nexus_internal
+
+  ia_mae:
+    build: 
+      context: .
+      dockerfile: services/ia_mae/Dockerfile
+    networks:
+      - nexus_internal_secure
+    depends_on:
+      - postgres
+      - qdrant
+
+networks:
+  nexus_external:
+    driver: bridge # Exposta ao mundo (apenas gateway)
+  nexus_internal:
+    driver: bridge # Comunicação entre serviços
+  nexus_internal_secure:
+    driver: bridge
+    internal: true # Isolamento total da IA Mãe, sem acesso à internet
+
+volumes:
+  pgdata:
+  qdrant_data:
+  ollama_data:

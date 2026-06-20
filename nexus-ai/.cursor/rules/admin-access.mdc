@@ -1,0 +1,45 @@
+---
+description: Athenas/Nexus — Acesso Administrativo; Super Admin nunca usa painel de cliente como usuário comum
+alwaysApply: true
+---
+
+# Acesso Administrativo (Super Admin)
+
+## Regra central
+
+O **Super Administrador nunca utiliza o ambiente de cliente como usuário comum**. Todo acesso ao painel `/dashboard` de um tenant ocorre exclusivamente via módulo **Acesso Administrativo** (`/admin/admin-access`), com sessão auditada (`AdminAccessSession`) e registro permanente (`AdminAuditLog`).
+
+## Modos
+
+| Modo | Permissão | Uso |
+|------|-----------|-----|
+| `VIEW` | Somente leitura | Ver configurações, dashboards, IAs, integrações |
+| `MAINTENANCE` | Escrita permitida | Corrigir erros, ajustar configs, integrações, permissões |
+
+Modo Manutenção exige **motivo** (mín. 10 caracteres) no início da sessão.
+
+## Implementação obrigatória
+
+1. **Contexto de tenant**: `getOrgContext()` — nunca bypassar com `organizationMember` direto em APIs tenant.
+2. **Escritas**: usar `requireOrgWrite(ctx, permission)` em POST/PATCH/PUT/DELETE.
+3. **Leituras restritas**: `requirePermission(role, permission, ctx.adminAccess?.mode)`.
+4. **Auditoria**: após mutações em sessão admin, chamar `logAdminWriteAction(ctx, { action, description, ipAddress })`.
+5. **JWT**: claims de acesso via `adminAccessSessionId` — nunca substituir `sub` silenciosamente.
+
+## Bloqueios
+
+- Super Admin sem `session.adminAccess` → redirect `/admin/admin-access` (não `/dashboard`).
+- Modo `VIEW` → `assertCanWrite` / `AdminAccessReadOnlyError` em toda escrita.
+- **Ações sensíveis** (VIEW e MAINTENANCE): usar `assertNotSensitiveAdminAction(ctx, action)` para:
+  - `BILLING` — checkout, planos, cobrança
+  - `ORG_DELETE` — exclusão de tenant
+  - `PASSWORD_RESET` — alteração de senha de usuários
+  - `API_KEY_CREATE` — criação/rotação de chaves (REST API, widget, webhook)
+  - `SUBSCRIPTION_CHANGE` — mudança de assinatura Stripe
+- Não criar fluxos alternativos de “impersonação” fora de `src/lib/admin-access.ts`.
+
+## Referências
+
+- `src/lib/admin-access.ts`, `src/lib/org.ts`
+- APIs: `/api/admin/access/*`, `/api/admin/audit`
+- UI: `/admin/admin-access`, banner `AdminAccessBanner`

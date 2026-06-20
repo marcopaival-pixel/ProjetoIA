@@ -1,0 +1,180 @@
+version: "3.8"
+
+# Stack de produção — 3 domínios via nginx edge + Nexus Core isolado
+#
+# Pré-requisitos:
+#   1. cp .env.production.example .env.production  (editar secrets)
+#   2. Colocar TLS em infra/certs/fullchain.pem e infra/certs/privkey.pem
+#   3. Ajustar allow/deny de IP em infra/nginx/nexus-edge.conf
+#   4. DNS: app / admin / athenas → IP deste host
+#
+# Subir:
+#   cp .env.production.example .env.production
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+#
+# Ou: npm run prod:up
+#
+# Derrubar:
+#   docker compose -f docker-compose.prod.yml down
+
+networks:
+  nexus_edge:
+    driver: bridge
+  nexus_public:
+    driver: bridge
+  nexus_private:
+    driver: bridge
+    internal: true
+
+x-nexus-core-base: &nexus-core-base
+  image: node:20-alpine
+  networks:
+    - nexus_private
+  working_dir: /app
+  command: sh -c "npm ci && npx tsx services/nexus-core/index.ts"
+  volumes:
+    - .:/app
+    - core_node_modules:/app/node_modules
+  environment: &nexus-core-env
+    DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres_saas:5432/${POSTGRES_DB}
+    NEXUS_CORE_DATABASE_URL: postgresql://${POSTGRES_CORE_USER}:${POSTGRES_CORE_PASSWORD}@postgres_core:5432/${POSTGRES_CORE_DB}
+    NEXUS_CORE_BIND_HOST: 0.0.0.0
+    NEXUS_CORE_SERVICE_SECRET: ${NEXUS_CORE_SERVICE_SECRET}
+    NEXUS_CORE_ALLOWED_IPS: ${NEXUS_CORE_ALLOWED_IPS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+  depends_on:
+    postgres_saas:
+      condition: service_healthy
+    postgres_core:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  postgres_saas:
+    image: ankane/pgvector:latest
+    container_name: nexus_prod_saas_db
+    networks:
+      - nexus_public
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - prod_saas_pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  postgres_core:
+    image: ankane/pgvector:latest
+    container_name: nexus_prod_core_db
+    networks:
+      - nexus_private
+    environment:
+      POSTGRES_USER: ${POSTGRES_CORE_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_CORE_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_CORE_DB}
+    volumes:
+      - prod_core_pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_CORE_USER} -d ${POSTGRES_CORE_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: nexus_prod_redis
+    networks:
+      - nexus_public
+    command: redis-server --appendonly yes
+    volumes:
+      - prod_redisdata:/data
+    restart: unless-stopped
+
+  nexus-core-1:
+    <<: *nexus-core-base
+    container_name: nexus_prod_core_1
+    environment:
+      <<: *nexus-core-env
+      NEXUS_CORE_NODE_ID: core-1
+      NEXUS_CORE_PORT: 8101
+
+  nexus-core-2:
+    <<: *nexus-core-base
+    container_name: nexus_prod_core_2
+    environment:
+      <<: *nexus-core-env
+      NEXUS_CORE_NODE_ID: core-2
+      NEXUS_CORE_PORT: 8102
+
+  nexus-core-3:
+    <<: *nexus-core-base
+    container_name: nexus_prod_core_3
+    environment:
+      <<: *nexus-core-env
+      NEXUS_CORE_NODE_ID: core-3
+      NEXUS_CORE_PORT: 8103
+
+  nexus-core-lb:
+    image: nginx:1.27-alpine
+    container_name: nexus_prod_core_lb
+    networks:
+      - nexus_private
+      - nexus_public
+    volumes:
+      - ./infra/nginx/nexus-core.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - nexus-core-1
+      - nexus-core-2
+      - nexus-core-3
+    restart: unless-stopped
+
+  nexus-saas:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nexus_prod_saas
+    networks:
+      - nexus_edge
+      - nexus_public
+      - nexus_private
+    env_file:
+      - .env.production
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres_saas:5432/${POSTGRES_DB}
+      NEXUS_CORE_DATABASE_URL: postgresql://${POSTGRES_CORE_USER}:${POSTGRES_CORE_PASSWORD}@postgres_core:5432/${POSTGRES_CORE_DB}
+      NEXUS_CORE_URL: http://nexus-core-lb:8100
+      NEXUS_CORE_URLS: http://nexus-core-1:8101,http://nexus-core-2:8102,http://nexus-core-3:8103
+      NEXUS_CORE_MODE: remote
+    depends_on:
+      postgres_saas:
+        condition: service_healthy
+      nexus-core-lb:
+        condition: service_started
+    restart: unless-stopped
+
+  nexus-edge:
+    image: nginx:1.27-alpine
+    container_name: nexus_prod_edge
+    networks:
+      - nexus_edge
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/nginx/nexus-edge.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/proxy_params.conf:/etc/nginx/proxy_params.conf:ro
+      - ./infra/certs:/etc/nginx/certs:ro
+    depends_on:
+      - nexus-saas
+    restart: unless-stopped
+
+volumes:
+  prod_saas_pgdata:
+  prod_core_pgdata:
+  prod_redisdata:
+  core_node_modules:

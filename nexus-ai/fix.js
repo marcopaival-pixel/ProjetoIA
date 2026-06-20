@@ -1,0 +1,1 @@
+const fs = require('fs'); function fixFile(path) { let content = fs.readFileSync(path, 'utf8'); content = content.replace(/\\/g, ''); content = content.replace(/\\\$/g, '$'); fs.writeFileSync(path, content, 'utf8'); } fixFile('src/app/(admin)/admin/governance/page.tsx'); fixFile('src/app/(admin)/admin/governance/[id]/page.tsx');  

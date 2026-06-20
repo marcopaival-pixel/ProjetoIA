@@ -1,0 +1,19 @@
+apiVersion: v2
+name: nexus-core
+description: Um Helm chart para a Nexus IA Mãe (Agnostic Cloud)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+
+dependencies:
+  # Dependências de banco e cache (podem ser provisionados pelo cloud provider ou rodar in-cluster)
+  - name: postgresql
+    version: "12.x.x"
+    repository: "https://charts.bitnami.com/bitnami"
+  - name: redis
+    version: "18.x.x"
+    repository: "https://charts.bitnami.com/bitnami"
+  # O modelo Llama/Mistral local (Node)
+  - name: ollama
+    version: "0.1.x"
+    repository: "https://otwld.github.io/ollama-helm/"

@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/avatar.tsx","./src/components/motherhud.tsx","./src/components/settingsmenu.tsx","./src/components/widgetorb.tsx","./src/hooks/usevoiceinput.ts","./src/hooks/usewakeword.ts","./src/lib/api.ts","./src/lib/cn.ts","./src/lib/preferences.ts","./src/lib/voice.ts","./src/lib/window.ts"],"version":"5.9.3"}

@@ -1,0 +1,129 @@
+version: "3.8"
+
+# Stack Fase 4 — Cluster redundante da IA Mãe (3 nós + load balancer)
+# Uso: docker compose -f docker-compose.stack.yml up -d
+
+networks:
+  nexus_public:
+    driver: bridge
+  nexus_private:
+    driver: bridge
+    internal: true
+
+x-nexus-core-base: &nexus-core-base
+  image: node:20-alpine
+  networks:
+    - nexus_private
+  working_dir: /app
+  command: sh -c "npm ci && npx tsx services/nexus-core/index.ts"
+  volumes:
+    - .:/app
+    - /app/node_modules
+  environment: &nexus-core-env
+    DATABASE_URL: postgresql://nexus:nexus_edge_password@postgres_saas:5432/nexus_edge
+    NEXUS_CORE_DATABASE_URL: postgresql://nexus:nexus_core_password@postgres_core:5432/nexus_core
+    NEXUS_CORE_BIND_HOST: 0.0.0.0
+    NEXUS_CORE_SERVICE_SECRET: ${NEXUS_CORE_SERVICE_SECRET:-nexus-core-secret-dev}
+    NEXUS_CORE_ALLOWED_IPS: ${NEXUS_CORE_ALLOWED_IPS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+  depends_on:
+    postgres_saas:
+      condition: service_healthy
+    postgres_core:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  postgres_saas:
+    image: ankane/pgvector:latest
+    container_name: nexus_saas_db
+    networks:
+      - nexus_public
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: nexus_edge_password
+      POSTGRES_DB: nexus_edge
+    ports:
+      - "5432:5432"
+    volumes:
+      - stack_saas_pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexus -d nexus_edge"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  postgres_core:
+    image: ankane/pgvector:latest
+    container_name: nexus_core_db
+    networks:
+      - nexus_private
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: nexus_core_password
+      POSTGRES_DB: nexus_core
+    volumes:
+      - stack_core_pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexus -d nexus_core"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: nexus_stack_redis
+    networks:
+      - nexus_public
+      - nexus_private
+    ports:
+      - "6379:6379"
+    volumes:
+      - stack_redisdata:/data
+    restart: unless-stopped
+
+  nexus-core-1:
+    <<: *nexus-core-base
+    container_name: nexus_core_1
+    environment:
+      <<: *nexus-core-env
+      NEXUS_CORE_NODE_ID: core-1
+      NEXUS_CORE_PORT: 8101
+
+  nexus-core-2:
+    <<: *nexus-core-base
+    container_name: nexus_core_2
+    environment:
+      <<: *nexus-core-env
+      NEXUS_CORE_NODE_ID: core-2
+      NEXUS_CORE_PORT: 8102
+
+  nexus-core-3:
+    <<: *nexus-core-base
+    container_name: nexus_core_3
+    environment:
+      <<: *nexus-core-env
+      NEXUS_CORE_NODE_ID: core-3
+      NEXUS_CORE_PORT: 8103
+
+  nexus-core-lb:
+    image: nginx:1.27-alpine
+    container_name: nexus_core_lb
+    networks:
+      - nexus_private
+      - nexus_public
+    ports:
+      - "8100:8100"
+    volumes:
+      - ./infra/nginx/nexus-core.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - nexus-core-1
+      - nexus-core-2
+      - nexus-core-3
+    restart: unless-stopped
+
+volumes:
+  stack_saas_pgdata:
+  stack_core_pgdata:
+  stack_redisdata:

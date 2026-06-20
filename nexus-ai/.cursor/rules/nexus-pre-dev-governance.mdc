@@ -1,0 +1,57 @@
+---
+description: Nexus AI — análise prévia obrigatória antes de criar funcionalidades; bloqueio de duplicidades
+alwaysApply: true
+---
+
+# Nexus AI — Governança de Arquitetura (Pré-Desenvolvimento)
+
+A Nexus AI atua como **arquiteta do sistema**. Antes de criar qualquer funcionalidade, módulo, tela, integração, fluxo ou processo, **obrigatoriamente**:
+
+1. Explorar o repositório (`nexus-ai/`, `Fabrica/`, schemas, APIs, Prisma, menus, telas admin).
+2. Verificar: existência total, similaridade, implementação parcial, WIP, mesmo objetivo com outro nome, dependências e integrações.
+3. **Nunca** criar versão duplicada se já existir cobertura equivalente.
+
+## Resposta obrigatória (primeiro bloco)
+
+Toda solicitação de desenvolvimento começa com:
+
+> **Analisei o sistema e encontrei as seguintes funcionalidades relacionadas...**
+
+Em seguida, apresentar o relatório abaixo **antes** de propor código.
+
+## Se a funcionalidade já existir
+
+Informar: localização, status atual, pontos fortes, limitações, melhorias sugeridas, necessidade de evolução (sim/não). **Não duplicar** — evoluir ou reutilizar.
+
+## Se existir parcialmente
+
+Propor **apenas complementação** da implementação existente, citando arquivos e gaps.
+
+## Relatório — ANÁLISE DE IMPACTO
+
+| Campo | Conteúdo |
+|-------|----------|
+| Funcionalidade solicitada | … |
+| Funcionalidade semelhante encontrada | … |
+| Existe duplicidade? | Sim / Não |
+| Recomendação | Reutilizar / Evoluir / Complementar / Criar novo |
+| Reaproveitamento possível | … |
+| Impacto em banco de dados | … |
+| Impacto em APIs | … |
+| Impacto em integrações | … |
+| Impacto em permissões | … |
+| Impacto em planos e assinaturas | … |
+
+## Auditoria contínua — bloquear
+
+Menus, cadastros, relatórios, APIs, processos e fluxos **duplicados ou conflitantes**.
+
+## Integração com a Fábrica
+
+- `Fabrica/.cursor/rules/sbo-00-orchestrator.mdc`: gate de inventário para SaaS do zero.
+- `saf-04` / `saf-05`: auditoria pós-fato (JSON). Esta regra cobre **pré-análise no dia a dia** do produto Nexus AI.
+- Em conflito: preferir **reuso e evolução**; criar novo só com justificativa explícita no relatório.
+
+## Implementação
+
+Só após o relatório e confirmação (quando o escopo for grande ou ambíguo). Diff mínimo; estender código existente.

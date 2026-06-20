@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Athenas Nexus",
+  "version": "0.1.0",
+  "identifier": "com.athenas.mother",
+  "build": {
+    "beforeDevCommand": "npm run dev:mother",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build:mother",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Athenas Nexus",
+        "width": 380,
+        "height": 480,
+        "resizable": true,
+        "decorations": true,
+        "visible": true,
+        "transparent": true,
+        "skipTaskbar": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' tauri: asset: http://asset.localhost https://asset.localhost ipc: http://ipc.localhost; connect-src 'self' http://localhost:3000 http://127.0.0.1:3000 http://tauri.localhost https://tauri.localhost tauri: ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      }
+    }
+  }
+}

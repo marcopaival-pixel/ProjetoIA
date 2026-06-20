@@ -1,0 +1,1356 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters", "postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+// ─────────────────────────────────────────────
+// MULTI-TENANT: ORGANIZATIONS
+// ─────────────────────────────────────────────
+
+model Organization {
+  id               String    @id @default(cuid())
+  name             String
+  slug             String    @unique
+  logo             String?
+  domain           String?   @unique
+  plan             Plan      @default(STARTER)
+  dbIsolation      TenantDbIsolation @default(SHARED)
+  isActive         Boolean   @default(true)
+  trialEndsAt      DateTime?
+  aiCreditsBalance Float     @default(0)
+  llmBillingMode   LlmBillingMode @default(PLATFORM)
+  llmProvider      LlmProvider?
+  llmApiKey        String?   @db.Text
+  llmModel         String?
+  expiryNotifyEmail         Boolean @default(true)
+  expiryNotifyWhatsApp      Boolean @default(false)
+  expiryNotifyEmailAddress  String?
+  expiryNotifyWhatsAppPhone String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  // Relations
+  members            OrganizationMember[]
+  childAIs           ChildAI[]
+  knowledgeBases     KnowledgeBase[]
+  conversations      Conversation[]
+  integrations       Integration[]
+  usageLogs          UsageLog[]
+  subscription       Subscription?
+  apiKeys            ApiKey[]
+  memories           Memory[]
+  creditTransactions AiCreditTransaction[]
+  nexusRequests      NexusRequest[]
+  corporateMemories  CorporateMemory[]
+  nexusPlaybookRuns  NexusPlaybookRun[]
+  adminAccessSessions AdminAccessSession[]
+  adminAuditLogs      AdminAuditLog[]
+  desktopDevices      DesktopDevice[]
+  desktopActionLogs   DesktopActionLog[]
+  tenantDatabase      TenantDatabase?
+
+  @@index([slug])
+}
+
+enum TenantDbIsolation {
+  SHARED
+  DEDICATED
+}
+
+enum TenantDbStatus {
+  PROVISIONING
+  ACTIVE
+  FAILED
+  DEPRECATED
+}
+
+model TenantDatabase {
+  id               String         @id @default(cuid())
+  organizationId   String         @unique
+  connectionUrlEnc String         @db.Text
+  status           TenantDbStatus @default(PROVISIONING)
+  schemaVersion    String         @default("1")
+  lastHealthCheck  DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+model OrganizationMember {
+  id                          String     @id @default(cuid())
+  organizationId              String
+  userId                      String
+  role                        MemberRole @default(MEMBER)
+  preferredDesktopChildAIId   String?
+  createdAt                   DateTime   @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([organizationId])
+}
+
+// ─────────────────────────────────────────────
+// AUTH: USERS
+// ─────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  isSuperAdmin  Boolean   @default(false)
+  totpSecretEnc String?   @db.Text
+  totpEnabled   Boolean   @default(false)
+  mfaEnforcedAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts    Account[]
+  sessions    Session[]
+  memberships OrganizationMember[]
+
+  faceDescriptor Json?
+  voiceProfileId String?
+  presenceLogs   PresenceAuditLog[]
+  adminAccessSessions AdminAccessSession[] @relation("AdminAccessSessions")
+  adminAuditLogs      AdminAuditLog[]      @relation("AdminAuditLogs")
+  desktopDevices      DesktopDevice[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ─────────────────────────────────────────────
+// IA MÃE (NEXUS AI CORE)
+// ─────────────────────────────────────────────
+
+model MotherAI {
+  id           String     @id @default(cuid())
+  name         String     @default("Nexus AI")
+  description  String?    @db.Text
+  systemPrompt String?    @db.Text
+  model        String     @default("gpt-4o")
+  temperature  Float      @default(0.7)
+  maxTokens    Int        @default(4096)
+  isActive     Boolean    @default(true)
+  avatarType   AvatarType @default(SPHERE)
+  avatarConfig Json?
+  voiceId      String?
+  personality  String?    @db.Text
+  language     String     @default("pt-BR")
+  status       String     @default("NORMAL")
+  avatarColor  String     @default("#00f0ff")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  memory Memory[]
+  agents SpecializedAgent[]
+}
+
+// ─────────────────────────────────────────────
+// IAs FILHAS
+// ─────────────────────────────────────────────
+
+model ChildAI {
+  id                     String     @id @default(cuid())
+  organizationId         String
+  name                   String
+  slug                   String
+  segment                String     @default("")
+  description            String?    @db.Text
+  objective              String?    @db.Text
+  targetAudience         String?    @db.Text
+  mainFeatures           String?    @db.Text
+  stack                  String?    @db.Text
+  personality            String?    @db.Text
+  tone                   String?
+  persona                String?
+  language               String     @default("pt-BR")
+  systemPrompt           String     @db.Text
+  model                  String     @default("gpt-4o")
+  temperature            Float      @default(0.7)
+  maxTokens              Int        @default(2048)
+  avatarType             AvatarType @default(SPHERE)
+  avatarConfig           Json?
+  voiceId                String?
+  primaryColor           String     @default("#6366f1")
+  color                  String?
+  accentColor            String     @default("#8b5cf6")
+  status                 String     @default("ACTIVE")
+  isActive               Boolean    @default(true)
+  isPublic               Boolean    @default(false)
+  isProject              Boolean    @default(false)
+  templateId             String?
+  parentProjectId        String?
+  faq                    Json?
+  integrationSuggestions Json?
+  config                 Json?
+  deletedAt              DateTime?
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
+
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  knowledgeBase  KnowledgeBase?
+  knowledgeBases KnowledgeBase[] @relation("ChildAIExtraKBs")
+  conversations  Conversation[]
+  memory         Memory[]
+
+  modelRegistryId String?
+  modelVersionId  String?
+  modelRegistry   AiModelRegistry? @relation(fields: [modelRegistryId], references: [id])
+  modelVersion    AiModelVersion?  @relation(fields: [modelVersionId], references: [id])
+
+  activePackageVersions ChildAiPackageVersion[]
+  trainingSessions      TrainingSession[]
+  knowledgeSources      KnowledgeSource[]
+  desktopDevices        DesktopDevice[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
+}
+
+// ─────────────────────────────────────────────
+// MARKETPLACE TEMPLATES
+// ─────────────────────────────────────────────
+
+model AITemplate {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  segment      String
+  description  String   @db.Text
+  icon         String?
+  coverImage   String?
+  systemPrompt String   @db.Text
+  personality  String   @db.Text
+  language     String   @default("pt-BR")
+  primaryColor String   @default("#6366f1")
+  faq          Json?
+  integrations Json?
+  isPublic     Boolean  @default(true)
+  installs     Int      @default(0)
+  rating       Float    @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  specialization AthenasSpecialization?
+}
+
+enum AthenasSpecializationStatus {
+  DRAFT
+  READY
+  PUBLISHED
+  ARCHIVED
+}
+
+model AthenasSpecialization {
+  id                  String                       @id @default(cuid())
+  name                String
+  slug                String                       @unique
+  segment             String
+  description         String                       @db.Text
+  systemPrompt        String                       @db.Text
+  personality         String                       @db.Text
+  tone                String?
+  language            String                       @default("pt-BR")
+  primaryColor        String                       @default("#6366f1")
+  accentColor         String                       @default("#8b5cf6")
+  avatarType          AvatarType                   @default(SPHERE)
+  avatarPresetId      String?
+  personalityPresetId String?
+  knowledgePackageId  String?
+  features            Json?
+  tags                Json?
+  status              AthenasSpecializationStatus  @default(DRAFT)
+  publishedTemplateId String?                      @unique
+  publishedAt         DateTime?
+  createdById         String?
+  motherVerdict       Json?
+  createdAt           DateTime                     @default(now())
+  updatedAt           DateTime                     @updatedAt
+
+  knowledgePackage  KnowledgePackage? @relation(fields: [knowledgePackageId], references: [id], onDelete: SetNull)
+  publishedTemplate AITemplate?       @relation(fields: [publishedTemplateId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([knowledgePackageId])
+}
+
+// ─────────────────────────────────────────────
+// BASE DE CONHECIMENTO (RAG)
+// ─────────────────────────────────────────────
+
+model KnowledgeBase {
+  id             String   @id @default(cuid())
+  organizationId String
+  childAIId      String?  @unique
+  childAIRefId   String?
+  name           String
+  description    String?
+  category       String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  childAI      ChildAI?     @relation(fields: [childAIId], references: [id])
+  childAIRef   ChildAI?     @relation("ChildAIExtraKBs", fields: [childAIRefId], references: [id])
+  documents    Document[]
+
+  @@index([organizationId])
+}
+
+model Document {
+  id              String         @id @default(cuid())
+  knowledgeBaseId String
+  name            String
+  type            DocumentType
+  url             String?
+  content         String?        @db.Text
+  size            Int?
+  status          DocumentStatus @default(PENDING)
+  approvedAt      DateTime?
+  approvedById    String?
+  version         Int            @default(1)
+  metadata        Json?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  knowledgeBase KnowledgeBase   @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  chunks        DocumentChunk[]
+
+  @@index([knowledgeBaseId])
+}
+
+model DocumentChunk {
+  id         String                       @id @default(cuid())
+  documentId String
+  content    String                       @db.Text
+  embedding  Unsupported("vector(1536)")?
+  chunkIndex Int
+  metadata   Json?
+  createdAt  DateTime                     @default(now())
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+}
+
+// ─────────────────────────────────────────────
+// MEMÓRIA DE LONGO PRAZO
+// ─────────────────────────────────────────────
+
+model Memory {
+  id             String                       @id @default(cuid())
+  organizationId String?
+  motherAIId     String?
+  childAIId      String?
+  category       String                       @default("Geral")
+  title          String
+  content        String                       @db.Text
+  type           MemoryType                   @default(SEMANTIC)
+  source         MemorySource                 @default(MANUAL)
+  tags           String[]                     @default([])
+  priority       MemoryPriority               @default(NORMAL)
+  embedding      Unsupported("vector(1536)")?
+  importance     Float                        @default(0.5)
+  accessCount    Int                          @default(0)
+  lastAccessedAt DateTime?
+  mergedIntoId   String?
+  expiresAt      DateTime?
+  metadata       Json?
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @updatedAt
+  localId        String?
+  syncStatus     SyncStatus                   @default(SYNCED)
+  lastSyncAt     DateTime?
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  motherAI     MotherAI?     @relation(fields: [motherAIId], references: [id])
+  childAI      ChildAI?      @relation(fields: [childAIId], references: [id])
+  mergedInto   Memory?       @relation("MemoryMerge", fields: [mergedIntoId], references: [id])
+  mergedFrom   Memory[]      @relation("MemoryMerge")
+
+  @@index([organizationId])
+  @@index([motherAIId])
+  @@index([childAIId])
+  @@index([category])
+  @@index([mergedIntoId])
+}
+
+// ─────────────────────────────────────────────
+// CONVERSAÇÕES E CHAT
+// ─────────────────────────────────────────────
+
+model Conversation {
+  id             String     @id @default(cuid())
+  organizationId String
+  childAIId      String?
+  userId         String?
+  sessionId      String?
+  title          String?
+  channel        Channel    @default(WEB)
+  isActive       Boolean    @default(true)
+  metadata       Json?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  localId        String?
+  syncStatus     SyncStatus @default(SYNCED)
+  lastSyncAt     DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  childAI      ChildAI?     @relation(fields: [childAIId], references: [id])
+  messages     Message[]
+
+  @@index([organizationId])
+  @@index([childAIId])
+}
+
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String
+  role           MessageRole
+  content        String      @db.Text
+  tokens         Int?
+  model          String?
+  latency        Int?
+  metadata       Json?
+  createdAt      DateTime    @default(now())
+  localId        String?
+  syncStatus     SyncStatus  @default(SYNCED)
+  lastSyncAt     DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+}
+
+// ─────────────────────────────────────────────
+// AGENTES ESPECIALIZADOS
+// ─────────────────────────────────────────────
+
+model SpecializedAgent {
+  id           String    @id @default(cuid())
+  motherAIId   String
+  name         String
+  type         AgentType
+  description  String    @db.Text
+  systemPrompt String    @db.Text
+  model        String    @default("gpt-4o")
+  isActive     Boolean   @default(true)
+  config       Json?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  motherAI MotherAI    @relation(fields: [motherAIId], references: [id], onDelete: Cascade)
+  tasks    AgentTask[]
+
+  @@index([motherAIId])
+}
+
+model AgentTask {
+  id          String     @id @default(cuid())
+  agentId     String
+  title       String
+  description String?    @db.Text
+  status      TaskStatus @default(PENDING)
+  input       Json?
+  output      Json?
+  error       String?    @db.Text
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime   @default(now())
+
+  agent SpecializedAgent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId])
+}
+
+// ─────────────────────────────────────────────
+// INTEGRAÇÕES
+// ─────────────────────────────────────────────
+
+model Integration {
+  id             String          @id @default(cuid())
+  organizationId String
+  type           IntegrationType
+  name           String
+  config         Json
+  isActive       Boolean         @default(true)
+  lastSyncAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+// ─────────────────────────────────────────────
+// PLANOS E ASSINATURAS
+// ─────────────────────────────────────────────
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  organizationId       String             @unique
+  plan                 Plan
+  status               SubscriptionStatus @default(ACTIVE)
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  limits               Json
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────
+// MONITORAMENTO E LOGS
+// ─────────────────────────────────────────────
+
+model UsageLog {
+  id             String     @id @default(cuid())
+  organizationId String
+  childAIId      String?
+  type           UsageType
+  tokensUsed     Int        @default(0)
+  inputTokens    Int        @default(0)
+  outputTokens   Int        @default(0)
+  cost           Float      @default(0)
+  revenue        Float      @default(0)
+  profit         Float      @default(0)
+  model          String?
+  channel        Channel?
+  conversationId String?
+  metadata       Json?
+  createdAt      DateTime   @default(now())
+  localId        String?
+  syncStatus     SyncStatus @default(SYNCED)
+  lastSyncAt     DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([createdAt])
+}
+
+model ApiKey {
+  id             String    @id @default(cuid())
+  organizationId String
+  name           String
+  key            String    @unique
+  lastUsedAt     DateTime?
+  expiresAt      DateTime?
+  isActive       Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+}
+
+// ─────────────────────────────────────────────
+// IA CONSUMPTION & PRICING
+// ─────────────────────────────────────────────
+
+model AiPricing {
+  id               String   @id @default(cuid())
+  modelName        String   @unique
+  provider         String
+  inputCostPer1k   Float
+  outputCostPer1k  Float
+  inputPricePer1k  Float
+  outputPricePer1k Float
+  isActive         Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+  createdAt        DateTime @default(now())
+}
+
+model AiCreditTransaction {
+  id             String                @id @default(cuid())
+  organizationId String
+  amount         Float // Number of credits
+  type           CreditTransactionType // PURCHASE, CONSUMPTION, EXPIRATION, REFUND
+  description    String?
+  referenceId    String? // UsageLog id or Invoice id
+  createdAt      DateTime              @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────
+
+enum LlmBillingMode {
+  PLATFORM
+  BYOK
+}
+
+enum LlmProvider {
+  OPENAI
+  ANTHROPIC
+  GOOGLE
+  OPENROUTER
+}
+
+enum Plan {
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+  UNLIMITED
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum AvatarType {
+  SPHERE
+  AVATAR_2D
+  AVATAR_3D
+}
+
+enum DocumentType {
+  PDF
+  WORD
+  EXCEL
+  TXT
+  CSV
+  IMAGE
+  URL
+  API
+  QA
+}
+
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  APPROVED
+  REJECTED
+  INDEXED
+}
+
+enum MemoryType {
+  EPISODIC
+  SEMANTIC
+  PROCEDURAL
+  WORKING
+}
+
+enum MemorySource {
+  MANUAL
+  CONVERSATION
+  DOCUMENT
+  SUPERVISED
+  SYSTEM
+}
+
+enum MemoryPriority {
+  LOW
+  NORMAL
+  HIGH
+  CRITICAL
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum Channel {
+  WEB
+  WHATSAPP
+  TELEGRAM
+  INSTAGRAM
+  FACEBOOK
+  API
+  WIDGET
+  MOBILE
+  DESKTOP
+}
+
+enum AgentType {
+  ARCHITECT
+  DEVELOPER
+  DESIGNER
+  FINANCIAL
+  PRODUCT
+  CUSTOM
+}
+
+enum TaskStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum IntegrationType {
+  WHATSAPP
+  TELEGRAM
+  INSTAGRAM
+  FACEBOOK
+  REST_API
+  WEBHOOK
+  SITE_WIDGET
+  MOBILE_SDK
+  DESKTOP
+}
+
+// ─────────────────────────────────────────────
+// ATHENAS DESKTOP
+// ─────────────────────────────────────────────
+
+enum DesktopChannel {
+  CHILD
+  MOTHER
+}
+
+model DesktopDevice {
+  id               String         @id @default(cuid())
+  userId           String
+  organizationId   String
+  deviceId         String
+  deviceName       String?
+  channel          DesktopChannel @default(CHILD)
+  childAIId        String?
+  refreshTokenHash String         @unique
+  expiresAt        DateTime
+  lastSeenAt       DateTime       @default(now())
+  revokedAt        DateTime?
+  createdAt        DateTime       @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  childAI      ChildAI?     @relation(fields: [childAIId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, deviceId, channel])
+  @@index([organizationId])
+  @@index([userId])
+  @@index([childAIId])
+}
+
+model DesktopRelease {
+  id          String         @id @default(cuid())
+  channel     DesktopChannel
+  version     String
+  fileName    String
+  fileUrl     String
+  fileSize    Int?
+  checksum    String?
+  releaseNotes String?       @db.Text
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+
+  @@unique([channel, version])
+  @@index([channel, isActive])
+}
+
+model DesktopActionLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  deviceId       String?
+  action         String
+  intent         String?
+  metadata       Json?
+  ipAddress      String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([createdAt])
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  TRIALING
+  PAUSED
+}
+
+enum UsageType {
+  CHAT
+  EMBEDDING
+  VOICE_STT
+  VOICE_TTS
+  AGENT_TASK
+  DOCUMENT_PROCESSING
+}
+
+enum CreditTransactionType {
+  PURCHASE
+  CONSUMPTION
+  EXPIRATION
+  REFUND
+}
+
+model PresenceAuditLog {
+  id         String   @id @default(cuid())
+  userId     String
+  method     String // FACE, VOICE, BOTH
+  confidence Float
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────────
+// SOLICITAÇÕES À NEXUS
+// ─────────────────────────────────────────────
+
+model NexusRequest {
+  id             String           @id @default(cuid())
+  organizationId String
+  childAIId      String?
+  requesterId    String?
+  type           NexusRequestType
+  status         RequestStatus    @default(PENDING)
+  payload        Json
+  result         Json?
+  reviewNotes    String?          @db.Text
+  reviewedById   String?
+  reviewedAt     DateTime?
+  gatewayLogId   String?          @unique
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  gatewayLog   GatewayAuditLog? @relation(fields: [gatewayLogId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([status])
+}
+
+enum NexusRequestType {
+  AGENT_CREATION
+  AUTOMATION
+  OPTIMIZATION
+  SUGGESTION
+  ANALYSIS
+  KNOWLEDGE_SYNC
+}
+
+// ─────────────────────────────────────────────
+// GATEWAY NEXUS (Fase 1 — camada lógica)
+// ─────────────────────────────────────────────
+
+model GatewayAuditLog {
+  id             String                @id @default(cuid())
+  organizationId String?
+  childAIId      String?
+  operation      String
+  status         GatewayRequestStatus  @default(ALLOWED)
+  source         GatewaySource         @default(CHILD_AI)
+  actorId        String?
+  ipAddress      String?
+  payload        Json?
+  blockedReason  String?               @db.Text
+  createdAt      DateTime              @default(now())
+
+  nexusRequest NexusRequest?
+
+  @@index([organizationId])
+  @@index([operation])
+  @@index([status])
+  @@index([createdAt])
+}
+
+enum GatewayRequestStatus {
+  ALLOWED
+  BLOCKED
+  PENDING_APPROVAL
+}
+
+enum GatewaySource {
+  CHILD_AI
+  SUPERADMIN
+  SYSTEM
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+// ─────────────────────────────────────────────
+// NEXUS INNOVATION LAB
+// ─────────────────────────────────────────────
+
+model NexusInnovationSuggestion {
+  id                 String           @id @default(cuid())
+  title              String
+  description        String           @db.Text
+  objectives         String?          @db.Text
+  benefits           String?          @db.Text
+  technicalAnalysis  Json?
+  commercialAnalysis Json?
+  financialAnalysis  Json?
+  status             SuggestionStatus @default(PENDING)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  roadmapItems RoadmapItem[]
+}
+
+enum SuggestionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  IN_DEVELOPMENT
+  DEPLOYED
+}
+
+model NexusIdeaBank {
+  id          String       @id @default(cuid())
+  title       String
+  description String       @db.Text
+  authorType  AuthorType   @default(NEXUS)
+  category    String       @default("GERAL")
+  priority    IdeaPriority @default(MEDIA)
+  status      IdeaStatus   @default(EM_ESTUDO)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  roadmapItems RoadmapItem[]
+}
+
+enum AuthorType {
+  NEXUS
+  CLIENT
+  ADMIN
+}
+
+enum IdeaPriority {
+  BAIXA
+  MEDIA
+  ALTA
+}
+
+enum IdeaStatus {
+  EM_ESTUDO
+  APROVADA
+  DESCARTADA
+  CONCLUIDA
+}
+
+model RoadmapItem {
+  id           String        @id @default(cuid())
+  suggestionId String?
+  ideaId       String?
+  priorityRank Int           @default(0)
+  impactScore  Float         @default(0)
+  urgencyScore Float         @default(0)
+  roiScore     Float         @default(0)
+  status       RoadmapStatus @default(PLANNED)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  suggestion NexusInnovationSuggestion? @relation(fields: [suggestionId], references: [id], onDelete: SetNull)
+  idea       NexusIdeaBank?             @relation(fields: [ideaId], references: [id], onDelete: SetNull)
+}
+
+enum RoadmapStatus {
+  PLANNED
+  IN_PROGRESS
+  BLOCKED
+  DONE
+}
+
+model CorporateMemory {
+  id             String   @id @default(cuid())
+  organizationId String?
+  decisionType   String // EX: "NOVO_RECURSO", "MUDANCA_DE_PRECO"
+  description    String   @db.Text
+  resultContext  String?  @db.Text
+  lessonsLearned String?  @db.Text
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model NexusPlaybookRun {
+  id             String   @id @default(cuid())
+  organizationId String
+  eventId        String?
+  eventType      String
+  status         String   @default("RUNNING") // RUNNING, COMPLETED, FAILED, PAUSED
+  currentState   Json? // Salva o checkpoint do grafo LangGraph
+  threadId       String? // ID do thread no LangGraph
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────
+// OFFLINE SYNC
+// ─────────────────────────────────────────────
+
+enum SyncStatus {
+  SYNCED
+  PENDING
+  CONFLICT
+}
+
+// ─────────────────────────────────────────────
+// MODEL REGISTRY
+// ─────────────────────────────────────────────
+
+model AiModelRegistry {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  provider    String // local, openai, anthropic
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  versions AiModelVersion[]
+  childAIs ChildAI[]
+}
+
+model AiModelVersion {
+  id              String   @id @default(cuid())
+  modelRegistryId String
+  versionTag      String
+  status          String   @default("ACTIVE") // ACTIVE, DEPRECATED, AB_TEST
+  performance     Json?
+  createdAt       DateTime @default(now())
+
+  registry AiModelRegistry @relation(fields: [modelRegistryId], references: [id], onDelete: Cascade)
+  childAIs ChildAI[]
+}
+
+// ─────────────────────────────────────────────
+// KNOWLEDGE GOVERNANCE (ATHENAS UNIVERSITY)
+// ─────────────────────────────────────────────
+
+enum PackageAccessLevel {
+  PUBLIC
+  INTERNAL
+  RESTRICTED
+}
+
+enum KnowledgeVersionStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum GlobalMemoryStatus {
+  ACTIVE
+  PENDING
+  REJECTED
+  ARCHIVED
+}
+
+model KnowledgePackage {
+  id          String               @id @default(cuid())
+  name        String               @unique
+  segment     String?
+  description String?              @db.Text
+  accessLevel PackageAccessLevel   @default(INTERNAL)
+  isActive    Boolean              @default(true)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  versions   KnowledgeVersion[]
+  categories KnowledgeCategory[]
+  auditLogs  GlobalKnowledgeAuditLog[]
+  specializations AthenasSpecialization[]
+}
+
+model KnowledgeVersion {
+  id                 String                 @id @default(cuid())
+  knowledgePackageId String
+  versionTag         String
+  releaseNotes       String?                @db.Text
+  status             KnowledgeVersionStatus @default(DRAFT)
+  isPublished        Boolean                @default(false)
+  motherVerdict      Json?
+  approvedAt         DateTime?
+  approvedById       String?
+  publishedAt        DateTime?
+  createdAt          DateTime               @default(now())
+
+  package        KnowledgePackage          @relation(fields: [knowledgePackageId], references: [id], onDelete: Cascade)
+  globalMemories GlobalMemory[]
+  childAIs       ChildAiPackageVersion[]
+  auditLogs      GlobalKnowledgeAuditLog[]
+  backups        GlobalKnowledgeBackup[]
+
+  @@unique([knowledgePackageId, versionTag])
+}
+
+model GlobalMemory {
+  id                 String             @id @default(cuid())
+  knowledgeVersionId String
+  categoryId         String?
+  title              String?
+  content            String             @db.Text
+  embedding          Unsupported("vector(1536)")?
+  status             GlobalMemoryStatus @default(PENDING)
+  sortOrder          Int                @default(0)
+  metadata           Json?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  version    KnowledgeVersion          @relation(fields: [knowledgeVersionId], references: [id], onDelete: Cascade)
+  category   KnowledgeCategory?        @relation(fields: [categoryId], references: [id])
+  auditLogs  GlobalKnowledgeAuditLog[]
+}
+
+model KnowledgeCategory {
+  id          String   @id @default(cuid())
+  packageId   String
+  parentId    String?
+  name        String
+  slug        String
+  description String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  package  KnowledgePackage    @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  parent   KnowledgeCategory?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children KnowledgeCategory[] @relation("CategoryTree")
+  globalMemories GlobalMemory[]
+
+  @@unique([packageId, slug])
+  @@index([packageId])
+  @@index([parentId])
+}
+
+model GlobalKnowledgeAuditLog {
+  id                 String   @id @default(cuid())
+  packageId          String?
+  knowledgeVersionId String?
+  globalMemoryId     String?
+  action             String
+  actorId            String?
+  actorEmail         String?
+  summary            String
+  before             Json?
+  after              Json?
+  createdAt          DateTime @default(now())
+
+  package  KnowledgePackage?  @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  version  KnowledgeVersion?  @relation(fields: [knowledgeVersionId], references: [id], onDelete: SetNull)
+  memory   GlobalMemory?      @relation(fields: [globalMemoryId], references: [id], onDelete: SetNull)
+
+  @@index([packageId])
+  @@index([knowledgeVersionId])
+  @@index([createdAt])
+}
+
+model GlobalKnowledgeBackup {
+  id                 String   @id @default(cuid())
+  knowledgeVersionId String
+  label              String
+  snapshot           Json
+  createdById        String?
+  createdAt          DateTime @default(now())
+
+  version KnowledgeVersion @relation(fields: [knowledgeVersionId], references: [id], onDelete: Cascade)
+
+  @@index([knowledgeVersionId])
+}
+
+model KnowledgeSource {
+  id          String   @id @default(cuid())
+  childAIId   String? // Can be null if it came from Athenas system directly
+  authorId    String? // User or agent ID
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+
+  childAI          ChildAI?          @relation(fields: [childAIId], references: [id])
+  approvalRequests ApprovalRequest[]
+}
+
+model ApprovalRequest {
+  id                String    @id @default(cuid())
+  knowledgeSourceId String
+  originalContent   String    @db.Text
+  sanitizedContent  String?   @db.Text
+  status            String    @default("PENDING") // PENDING, IN_ANALYSIS, APPROVED, REJECTED
+  requestedAt       DateTime  @default(now())
+  reviewedAt        DateTime?
+  reviewedByAdminId String?
+
+  source  KnowledgeSource    @relation(fields: [knowledgeSourceId], references: [id], onDelete: Cascade)
+  reviews SpecialistReview[]
+}
+
+model SpecialistReview {
+  id                String   @id @default(cuid())
+  approvalRequestId String
+  specialistRole    String // ex: VENDAS, MARKETING
+  recommendation    String // APPROVE, REJECT, NEEDS_REVISION
+  consistencyScore  Int
+  securityScore     Int
+  impactLevel       String
+  comments          String?  @db.Text
+  createdAt         DateTime @default(now())
+
+  approvalRequest ApprovalRequest @relation(fields: [approvalRequestId], references: [id], onDelete: Cascade)
+}
+
+model ChildAiPackageVersion {
+  id                 String   @id @default(cuid())
+  childAIId          String
+  knowledgeVersionId String
+  assignedAt         DateTime @default(now())
+
+  childAI ChildAI          @relation(fields: [childAIId], references: [id], onDelete: Cascade)
+  version KnowledgeVersion @relation(fields: [knowledgeVersionId], references: [id], onDelete: Cascade)
+
+  @@unique([childAIId, knowledgeVersionId])
+}
+
+model TrainingSession {
+  id          String    @id @default(cuid())
+  childAIId   String
+  status      String    @default("RUNNING") // RUNNING, COMPLETED, FAILED
+  logs        String?   @db.Text
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  childAI ChildAI @relation(fields: [childAIId], references: [id], onDelete: Cascade)
+}
+
+// ─────────────────────────────────────────────
+// SUPER ADMIN: ACESSO ADMINISTRATIVO
+// ─────────────────────────────────────────────
+
+enum AdminAccessMode {
+  VIEW
+  MAINTENANCE
+}
+
+model AdminAccessSession {
+  id             String          @id @default(cuid())
+  adminUserId    String
+  organizationId String
+  mode           AdminAccessMode @default(VIEW)
+  reason         String?
+  ipAddress      String?
+  userAgent      String?         @db.Text
+  startedAt      DateTime        @default(now())
+  endedAt        DateTime?
+
+  adminUser    User         @relation("AdminAccessSessions", fields: [adminUserId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  auditLogs    AdminAuditLog[]
+
+  @@index([adminUserId])
+  @@index([organizationId])
+  @@index([startedAt])
+}
+
+model AdminAuditLog {
+  id                   String   @id @default(cuid())
+  adminUserId          String
+  organizationId       String?
+  adminAccessSessionId String?
+  action               String
+  description          String?
+  metadata             Json?
+  ipAddress            String?
+  createdAt            DateTime @default(now())
+
+  adminUser          User                @relation("AdminAuditLogs", fields: [adminUserId], references: [id], onDelete: Cascade)
+  organization       Organization?       @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  adminAccessSession AdminAccessSession? @relation(fields: [adminAccessSessionId], references: [id], onDelete: SetNull)
+
+  @@index([adminUserId])
+  @@index([organizationId])
+  @@index([createdAt])
+}
+
+// ─────────────────────────────────────────────
+// IA MÃE ATHENAS: MONITORAMENTO GLOBAL
+// ─────────────────────────────────────────────
+
+model MonitoringEvent {
+  id                String    @id @default(cuid())
+  module            String    // Frontend, Backend, Database, Auth, Payments, Uploads, MotherAI, ChildAI, ExternalServices, ServerLogs, ScheduledJobs, Integrations
+  level             String    // LOW, MEDIUM, HIGH, CRITICAL
+  title             String
+  description       String    @db.Text
+  details           String?   @db.Text
+  impact            String?   @db.Text
+  correctiveAction  String?   @db.Text
+  autoRecoverable   Boolean   @default(false)
+  status            String    @default("PENDING") // PENDING, RESOLVED, RECOVERING
+  createdAt         DateTime  @default(now())
+  resolvedAt        DateTime?
+}
+

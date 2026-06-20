@@ -1,0 +1,41 @@
+{
+  "name": "athenas-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --mode client",
+    "dev:client": "vite --mode client",
+    "dev:mother": "vite --mode mother",
+    "build": "tsc -b && vite build --mode client",
+    "build:client": "tsc -b && vite build --mode client",
+    "build:mother": "tsc -b && vite build --mode mother",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev --config src-tauri/tauri.client.conf.json",
+    "tauri:dev:client": "tauri dev --config src-tauri/tauri.client.conf.json",
+    "tauri:dev:mother": "tauri dev --config src-tauri/tauri.mother.conf.json",
+    "tauri:dev:win": "dev-tauri.cmd",
+    "tauri:stop": "stop-tauri.cmd",
+    "tauri:build": "tauri build --config src-tauri/tauri.client.conf.json",
+    "tauri:build:client": "tauri build --config src-tauri/tauri.client.conf.json",
+    "tauri:build:mother": "tauri build --config src-tauri/tauri.mother.conf.json"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.2.0",
+    "@tauri-apps/plugin-autostart": "^2.2.0",
+    "@tauri-apps/plugin-global-shortcut": "^2.2.0",
+    "@tauri-apps/plugin-opener": "^2.2.0",
+    "@tauri-apps/plugin-shell": "^2.2.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.2.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0"
+  }
+}

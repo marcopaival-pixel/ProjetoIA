@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  # Banco de dados local com suporte a Vector
+  postgres:
+    image: ankane/pgvector:latest
+    container_name: nexus_edge_db
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: nexus_edge_password
+      POSTGRES_DB: nexus_edge
+    ports:
+      - "5435:5432"
+    volumes:
+      - edge_pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  # Redis para filas de sincronização local e cache
+  redis:
+    image: redis:7-alpine
+    container_name: nexus_edge_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - edge_redisdata:/data
+    restart: unless-stopped
+
+  # Ollama para rodar modelos Llama/Mistral localmente
+  ollama:
+    image: ollama/ollama:latest
+    container_name: nexus_edge_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - edge_ollama:/root/.ollama
+    restart: unless-stopped
+    # Descomente para usar GPU (NVIDIA) se disponível na máquina Edge:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+volumes:
+  edge_pgdata:
+  edge_redisdata:
+  edge_ollama:

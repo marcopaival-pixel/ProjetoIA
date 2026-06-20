@@ -1,0 +1,587 @@
+.container {
+  height: 100vh;
+  min-height: 100vh;
+  width: 100%;
+  background-color: #030305;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  color: white;
+}
+
+/* ── Splash ── */
+.splash {
+  position: fixed;
+  inset: 0;
+  background: #030305;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  transition: opacity 0.7s ease, visibility 0.7s ease;
+}
+
+.splashHidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.splashBrand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  animation: splashFadeIn 0.6s ease both;
+}
+
+.splashLogo {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.splashWordmark {
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  background: linear-gradient(to right, #fff 30%, #a5b4fc);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.splashProgressTrack {
+  width: 160px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  overflow: hidden;
+  animation: splashFadeIn 0.6s 0.2s ease both;
+}
+
+.splashProgressBar {
+  height: 100%;
+  background: linear-gradient(to right, #6366f1, #8b5cf6);
+  border-radius: 2px;
+  transition: width 0.05s linear;
+}
+
+.splashText {
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  color: #64748b;
+  text-transform: uppercase;
+  animation: splashFadeIn 0.6s 0.3s ease both;
+}
+
+@keyframes splashFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Split 50/50 — cada lado é uma tela inteira ── */
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+  height: 100vh;
+  min-height: 100vh;
+  position: relative;
+  z-index: 10;
+}
+
+/* ═══ Parte 1 — Avatar (tela completa esquerda) ═══ */
+.avatarPanel {
+  position: relative;
+  height: 100%;
+  min-height: 100vh;
+  overflow: hidden;
+  display: flex;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.avatarPanelBg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 90% 80% at 50% 45%, rgba(99, 102, 241, 0.14) 0%, transparent 60%),
+    linear-gradient(160deg, #05050a 0%, #0a0a14 45%, #030305 100%);
+  z-index: 0;
+}
+
+.avatarPanelGrain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.04;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 1;
+}
+
+.avatarPanelGlow {
+  position: absolute;
+  width: 70%;
+  height: 70%;
+  max-width: 520px;
+  max-height: 520px;
+  top: 38%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.18) 0%, transparent 70%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.avatarPanelInner {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 3.5rem;
+  height: 100%;
+}
+
+.ecosystem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 540px;
+  height: 100%;
+}
+
+.coreContainer {
+  position: relative;
+  width: min(400px, 42vw);
+  height: min(400px, 42vw);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.4s ease-out;
+  will-change: transform;
+  flex-shrink: 0;
+}
+
+.coreAvatar {
+  position: relative;
+  z-index: 5;
+  transition: transform 0.4s ease;
+}
+
+.coreAvatarHovered {
+  transform: scale(1.03);
+}
+
+.textContent {
+  margin-top: 2rem;
+  text-align: center;
+  width: 100%;
+}
+
+.eyebrow {
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #818cf8;
+  margin-bottom: 0.75rem;
+}
+
+.headline {
+  font-size: clamp(1.75rem, 2.8vw, 2.6rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: #f8fafc;
+  margin-bottom: 0.75rem;
+}
+
+.subhead {
+  font-size: 1rem;
+  color: #94a3b8;
+  line-height: 1.55;
+  margin-bottom: 1.75rem;
+  max-width: 420px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.capabilities {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.capability {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.84rem;
+  color: #cbd5e1;
+}
+
+.capabilityIcon {
+  color: #6366f1;
+  flex-shrink: 0;
+}
+
+/* ═══ Parte 2 — Login (tela completa direita) ═══ */
+.loginPanel {
+  position: relative;
+  height: 100%;
+  min-height: 100vh;
+  overflow: hidden;
+  display: flex;
+}
+
+.loginPanelBg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 50% at 70% 20%, rgba(139, 92, 246, 0.06) 0%, transparent 55%),
+    linear-gradient(200deg, #06060c 0%, #080810 50%, #050508 100%);
+  z-index: 0;
+}
+
+.loginPanelInner {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 3rem;
+  height: 100%;
+  width: 100%;
+  overflow-y: auto;
+}
+
+.formCard {
+  width: 100%;
+  max-width: 420px;
+  background: rgba(12, 12, 18, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 24px;
+  padding: 2.75rem 2.5rem;
+  backdrop-filter: blur(20px);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset,
+    0 24px 48px rgba(0, 0, 0, 0.35);
+}
+
+.formCardWide {
+  max-width: 440px;
+}
+
+.formBrandRow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+}
+
+.formBrandIcon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(99, 102, 241, 0.15);
+  border: 1px solid rgba(129, 140, 248, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.formBrandName {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #e2e8f0;
+}
+
+.legal {
+  font-size: 0.72rem;
+  color: #475569;
+  line-height: 1.5;
+  margin-bottom: 1.25rem;
+}
+
+.formHeader {
+  margin-bottom: 2.25rem;
+}
+
+.formEyebrow {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #818cf8;
+  margin-bottom: 0.65rem;
+}
+
+.formTitle {
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: #f8fafc;
+  margin-bottom: 0.5rem;
+}
+
+.formSubtitle {
+  font-size: 0.95rem;
+  color: #64748b;
+  line-height: 1.55;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+}
+
+.inputGroup {
+  margin-bottom: 1.15rem;
+}
+
+.label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #94a3b8;
+  margin-bottom: 0.5rem;
+}
+
+.inputWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.inputIcon {
+  position: absolute;
+  left: 1rem;
+  color: #475569;
+  pointer-events: none;
+}
+
+.input {
+  width: 100%;
+  background: rgba(8, 8, 12, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  padding: 0.95rem 2.85rem 0.95rem 2.75rem;
+  color: #f1f5f9;
+  font-size: 0.95rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.input::placeholder {
+  color: #475569;
+}
+
+.input:focus {
+  outline: none;
+  border-color: rgba(99, 102, 241, 0.5);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+  background: rgba(8, 8, 12, 1);
+}
+
+.passwordToggle {
+  position: absolute;
+  right: 0.85rem;
+  background: none;
+  border: none;
+  color: #475569;
+  cursor: pointer;
+  padding: 0.25rem;
+  display: flex;
+  align-items: center;
+  transition: color 0.2s ease;
+}
+
+.passwordToggle:hover {
+  color: #94a3b8;
+}
+
+.formRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.75rem;
+}
+
+.remember {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.checkbox {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  accent-color: #6366f1;
+}
+
+.link {
+  font-size: 0.82rem;
+  color: #818cf8;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.link:hover {
+  color: #a5b4fc;
+}
+
+.button {
+  width: 100%;
+  background: linear-gradient(135deg, #4f46e5 0%, #6d28d9 100%);
+  border: none;
+  border-radius: 14px;
+  padding: 1rem 1.25rem;
+  color: white;
+  font-weight: 600;
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  box-shadow: 0 4px 24px rgba(79, 70, 229, 0.3);
+}
+
+.button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 32px rgba(79, 70, 229, 0.4);
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.button:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.trust {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 1.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.72rem;
+  color: #475569;
+  text-align: center;
+  line-height: 1.4;
+}
+
+.trustIcon {
+  color: #6366f1;
+  flex-shrink: 0;
+}
+
+.footer {
+  margin-top: 1.25rem;
+  text-align: center;
+  font-size: 0.82rem;
+  color: #475569;
+}
+
+/* ── Responsive ── */
+@media (max-width: 1024px) {
+  .container {
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+  }
+
+  .split {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .avatarPanel {
+    min-height: 55vh;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .avatarPanelInner {
+    padding: 2.5rem 1.5rem;
+  }
+
+  .loginPanel {
+    min-height: 45vh;
+  }
+
+  .loginPanelInner {
+    padding: 2.5rem 1.5rem 3rem;
+  }
+
+  .coreContainer {
+    width: 300px;
+    height: 300px;
+  }
+
+  .coreAvatar {
+    transform: scale(0.88);
+    transform-origin: center;
+  }
+
+  .coreAvatarHovered {
+    transform: scale(0.91);
+  }
+
+  .avatarPanelGlow {
+    top: 42%;
+  }
+}
+
+@media (max-width: 480px) {
+  .formCard {
+    padding: 2rem 1.5rem;
+    border-radius: 20px;
+  }
+
+  .capabilities {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash,
+  .splashHidden,
+  .coreAvatar,
+  .button,
+  .coreContainer {
+    transition: none;
+  }
+}
