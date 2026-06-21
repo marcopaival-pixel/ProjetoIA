@@ -3,11 +3,12 @@
 import React, { useState, useCallback } from "react";
 import { Mic, Settings } from "lucide-react";
 import { FullScreenAssistant } from "./full-screen-assistant";
-import { HUDAvatar } from "./hud-avatar";
+import { AvatarManager } from "./avatar-manager";
 import { ChildAIAvatar } from "@/components/children-ai/avatar";
 import { WakeWordListener } from "../voice/wake-word-listener";
 import { VoiceSettingsModal } from "../voice/voice-settings-modal";
 import { useVoiceSettings } from "@/contexts/voice-settings-context";
+import { useUiSettings } from "@/contexts/ui-settings-context";
 import { usePresence } from "@/contexts/presence-context";
 import { CameraFeed } from "@/components/camera/camera-feed";
 import { buildClientWakeWords } from "@/lib/client-panel";
@@ -36,6 +37,7 @@ export function FloatingVoiceButton({
   const [open, setOpen] = useState(false);
   const [initialCommand, setInitialCommand] = useState<string | undefined>(undefined);
   const { settings, setSettingsModalOpen } = useVoiceSettings();
+  const { uiSettings } = useUiSettings();
   const { settings: presenceSettings, handleFaceDetected, activeUserId } = usePresence();
 
   React.useEffect(() => {
@@ -82,7 +84,7 @@ export function FloatingVoiceButton({
         isAssistantOpen={open}
         clientMode={isClientMode}
       />
-      <VoiceSettingsModal />
+      <VoiceSettingsModal showAvatarMode={!isClientMode} />
 
       {!open && (
         <div className="fixed bottom-6 right-6 z-50 flex flex-col items-center gap-3">
@@ -112,7 +114,13 @@ export function FloatingVoiceButton({
                   avatarConfig={avatarConfig}
                 />
               ) : (
-                <HUDAvatar state="idle" primaryColor={primaryColor} size="sm" />
+                <AvatarManager
+                  mode={uiSettings.avatarMode}
+                  state="idle"
+                  primaryColor={primaryColor}
+                  size="sm"
+                  showToggle={false}
+                />
               )}
               {/* Mic icon overlay */}
               <div

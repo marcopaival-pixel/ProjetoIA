@@ -7,9 +7,10 @@ import { Mic, Search, Send } from "lucide-react";
 interface BottomCommandBarProps {
   state?: "listening" | "processing" | "speaking" | "calling_child" | "alert" | "offline";
   onStateChange?: (state: "listening" | "processing" | "speaking" | "calling_child" | "alert" | "offline") => void;
+  onCommand?: (text: string) => boolean;
 }
 
-export function BottomCommandBar({ state = "listening", onStateChange }: BottomCommandBarProps) {
+export function BottomCommandBar({ state = "listening", onStateChange, onCommand }: BottomCommandBarProps) {
   const [command, setCommand] = useState("");
   const isAlert = state === "alert";
 
@@ -44,7 +45,10 @@ export function BottomCommandBar({ state = "listening", onStateChange }: BottomC
         onSubmit={(e) => {
           e.preventDefault();
           if (command.trim()) {
-            window.dispatchEvent(new CustomEvent("nexus-ai-open-command", { detail: command.trim() }));
+            const trimmed = command.trim();
+            if (!onCommand?.(trimmed)) {
+              window.dispatchEvent(new CustomEvent("nexus-ai-open-command", { detail: trimmed }));
+            }
             setCommand("");
           } else {
             window.dispatchEvent(new CustomEvent("nexus-ai-open-command", { detail: " " }));

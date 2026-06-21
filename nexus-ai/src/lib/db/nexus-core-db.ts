@@ -27,14 +27,10 @@ export function getNexusCoreDb(): PrismaClient {
     throw new Error("NEXUS_CORE_DATABASE_URL ou DATABASE_URL é obrigatório.");
   }
 
-  if (process.env.NODE_ENV !== "production") {
-    if (!globalForCore.nexusCorePrisma) {
-      globalForCore.nexusCorePrisma = createCoreClient(connectionString);
-    }
-    return globalForCore.nexusCorePrisma;
+  if (!globalForCore.nexusCorePrisma) {
+    globalForCore.nexusCorePrisma = createCoreClient(connectionString);
   }
-
-  return createCoreClient(connectionString);
+  return globalForCore.nexusCorePrisma;
 }
 
 export function isNexusCoreDbIsolated(): boolean {

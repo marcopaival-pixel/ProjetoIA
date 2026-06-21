@@ -78,14 +78,6 @@ export async function getOrgContext(): Promise<OrgContext | null> {
         include: { childAIs: { take: 1 } },
       });
 
-      await db.motherAI.create({
-        data: {
-          name: "Nexus AI",
-          description: "IA Mãe central",
-          model: "gpt-4o",
-        },
-      });
-
       return {
         organizationId: org.id,
         userId: session.user.id,
@@ -181,12 +173,15 @@ export class AdminAccessReadOnlyError extends Error {
 }
 
 export async function ensureOrgKnowledgeBase(organizationId: string) {
-  const existing = await db.knowledgeBase.findFirst({
+  const { getDbForOrganization } = await import("@/lib/db/tenant-db");
+  const targetDb = await getDbForOrganization(organizationId);
+
+  const existing = await targetDb.knowledgeBase.findFirst({
     where: { organizationId, childAIId: null, childAIRefId: null },
   });
   if (existing) return existing;
 
-  return db.knowledgeBase.create({
+  return targetDb.knowledgeBase.create({
     data: {
       organizationId,
       name: "Central de Conhecimento Empresarial",
@@ -197,12 +192,15 @@ export async function ensureOrgKnowledgeBase(organizationId: string) {
 }
 
 export async function ensureChildAIKnowledgeBase(organizationId: string, childAIId: string, childAIName: string) {
-  const existing = await db.knowledgeBase.findFirst({
+  const { getDbForOrganization } = await import("@/lib/db/tenant-db");
+  const targetDb = await getDbForOrganization(organizationId);
+
+  const existing = await targetDb.knowledgeBase.findFirst({
     where: { organizationId, childAIId },
   });
   if (existing) return existing;
 
-  return db.knowledgeBase.create({
+  return targetDb.knowledgeBase.create({
     data: {
       organizationId,
       childAIId,

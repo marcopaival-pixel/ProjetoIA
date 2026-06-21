@@ -14,8 +14,11 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
     const ctx = await getOrgContext();
     if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+    const { getDbForOrganization } = await import("@/lib/db/tenant-db");
+    const tenantDb = await getDbForOrganization(ctx.organizationId);
+
     const { id } = await params;
-    const document = await db.document.findFirst({
+    const document = await tenantDb.document.findFirst({
       where: {
         id,
         knowledgeBase: { organizationId: ctx.organizationId },
@@ -58,6 +61,9 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams) {
     const ctx = await getOrgContext();
     if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+    const { getDbForOrganization } = await import("@/lib/db/tenant-db");
+    const tenantDb = await getDbForOrganization(ctx.organizationId);
+
     try {
       requireOrgWrite(ctx, "knowledge:write");
     } catch (e) {
@@ -68,7 +74,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams) {
     }
 
     const { id } = await params;
-    const document = await db.document.findFirst({
+    const document = await tenantDb.document.findFirst({
       where: {
         id,
         knowledgeBase: { organizationId: ctx.organizationId },
@@ -88,7 +94,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams) {
       throw e;
     }
 
-    await db.document.delete({ where: { id: document.id } });
+    await tenantDb.document.delete({ where: { id: document.id } });
 
     return NextResponse.json({ success: true });
   } catch (error) {

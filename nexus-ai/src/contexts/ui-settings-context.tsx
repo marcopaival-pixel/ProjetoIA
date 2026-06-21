@@ -2,6 +2,7 @@
 // Force HMR 2
 
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { DEFAULT_AVATAR_MODE, parseAvatarMode, type AvatarMode } from "@/lib/avatar";
 
 interface UiSettings {
   showTranscription: boolean;
@@ -12,6 +13,7 @@ interface UiSettings {
   jarvisMode: boolean;
   animationsEnabled: boolean;
   compactMode?: boolean;
+  avatarMode: AvatarMode;
 }
 
 interface UiSettingsContextType {
@@ -27,6 +29,7 @@ const defaultUiSettings: UiSettings = {
   fontSize: "medium",
   jarvisMode: false,
   animationsEnabled: true,
+  avatarMode: DEFAULT_AVATAR_MODE,
 };
 
 const UiSettingsContext = createContext<UiSettingsContextType | undefined>(undefined);
@@ -39,7 +42,12 @@ export function UiSettingsProvider({ children }: { children: React.ReactNode }) 
     const stored = localStorage.getItem("nexus_ui_settings");
     if (stored) {
       try {
-        setUiSettings({ ...defaultUiSettings, ...JSON.parse(stored) });
+        const parsed = JSON.parse(stored) as Partial<UiSettings>;
+        setUiSettings({
+          ...defaultUiSettings,
+          ...parsed,
+          avatarMode: parseAvatarMode(parsed.avatarMode),
+        });
       } catch (e) {
         console.error("Error loading UI settings", e);
       }

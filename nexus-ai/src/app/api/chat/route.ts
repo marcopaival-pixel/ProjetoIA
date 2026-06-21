@@ -137,6 +137,9 @@ export async function POST(req: NextRequest) {
     const ctx = await getOrgContext();
     if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+    const { getDbForOrganization } = await import("@/lib/db/tenant-db");
+    const tenantDb = await getDbForOrganization(ctx.organizationId);
+
     try {
       requirePermission(ctx.role, "chat:use", ctx.adminAccess?.mode);
     } catch (e) {
@@ -147,7 +150,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (lastUserMessage) {
-      const shield = shieldUserMessage(lastUserMessage);
+      const { analyzePromptShieldAsync } = await import("@/lib/security/nexus-gateway/shield");
+      const shield = await analyzePromptShieldAsync(lastUserMessage);
       if (!shield.allowed) {
         return NextResponse.json(
           { error: "Mensagem bloqueada pelo Nexus Shield.", reason: shield.reason },
@@ -161,7 +165,7 @@ export async function POST(req: NextRequest) {
     let resolvedChildAIId: string | null = childAIId ?? null;
 
     if (childAIId) {
-      const childAI = await db.childAI.findFirst({
+      const childAI = await tenantDb.childAI.findFirst({
         where: { id: childAIId, organizationId: ctx.organizationId, deletedAt: null },
       });
 
@@ -186,7 +190,7 @@ export async function POST(req: NextRequest) {
         );
       }
     } else if (aiId && aiId !== "mother") {
-      const childAI = await db.childAI.findFirst({
+      const childAI = await tenantDb.childAI.findFirst({
         where: { slug: aiId, organizationId: ctx.organizationId, deletedAt: null },
       });
 
@@ -208,7 +212,7 @@ export async function POST(req: NextRequest) {
     let activeConversationId = conversationId as string | undefined;
 
     if (chatMode === "production" && resolvedChildAIId && !activeConversationId) {
-      const conv = await db.conversation.create({
+      const conv = await tenantDb.conversation.create({
         data: {
           organizationId: ctx.organizationId,
           childAIId: resolvedChildAIId,
@@ -227,7 +231,7 @@ export async function POST(req: NextRequest) {
         context: { channel: "WEB", conversationId: conv.id },
       }).catch((err) => console.error("[AUTOMATION_NEW_CONVERSATION]", err));
     } else if (chatMode === "simulation" && !activeConversationId) {
-      const conv = await db.conversation.create({
+      const conv = await tenantDb.conversation.create({
         data: {
           organizationId: ctx.organizationId,
           childAIId: resolvedChildAIId,
@@ -261,7 +265,7 @@ export async function POST(req: NextRequest) {
         }
 
         if (activeConversationId) {
-          await db.message
+          await tenantDb.message
             .createMany({
               data: [
                 {
@@ -283,7 +287,7 @@ export async function POST(req: NextRequest) {
             .catch(() => {});
         }
 
-        await db.usageLog
+        await tenantDb.usageLog
           .create({
             data: {
               organizationId: ctx.organizationId,

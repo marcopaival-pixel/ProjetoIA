@@ -34,16 +34,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Arquivo e knowledgeBaseId são obrigatórios." }, { status: 400 });
     }
 
-    const kb = await db.knowledgeBase.findFirst({
+    const { getDbForOrganization } = await import("@/lib/db/tenant-db");
+    const tenantDb = await getDbForOrganization(ctx.organizationId);
+
+    const kb = await tenantDb.knowledgeBase.findFirst({
       where: { id: knowledgeBaseId, organizationId: ctx.organizationId },
     });
     if (!kb) {
       return NextResponse.json({ error: "Base de conhecimento não encontrada." }, { status: 404 });
     }
 
-    // Validate file size (50 MB)
-    if (file.size > 50 * 1024 * 1024) {
-      return NextResponse.json({ error: "Arquivo muito grande. Máximo: 50MB." }, { status: 400 });
+    // Validate file size (10 MB limit)
+    if (file.size > 10 * 1024 * 1024) {
+      return NextResponse.json({ error: "Arquivo muito grande. Máximo: 10MB." }, { status: 400 });
+    }
+
+    // Validate file extension strictly
+    const allowedExtensions = ["pdf", "docx", "xlsx", "txt", "csv", "png", "jpg", "jpeg", "webp", "gif"];
+    const fileExt = file.name.split(".").pop()?.toLowerCase();
+    if (!fileExt || !allowedExtensions.includes(fileExt)) {
+      return NextResponse.json({ error: "Tipo de arquivo não permitido." }, { status: 400 });
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -66,7 +76,7 @@ export async function POST(req: NextRequest) {
 
     let segment: string | undefined;
     if (childAIId) {
-      const childAI = await db.childAI.findFirst({
+      const childAI = await tenantDb.childAI.findFirst({
         where: { id: childAIId, organizationId: ctx.organizationId, deletedAt: null },
         select: { segment: true },
       });
@@ -74,7 +84,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Create document record
-    const document = await db.document.create({
+    const document = await tenantDb.document.create({
       data: {
         knowledgeBaseId,
         name: filename,
@@ -87,11 +97,11 @@ export async function POST(req: NextRequest) {
     });
 
     if (autoApprove) {
-      processDocument(document.id, buffer, mimeType, filename, ctx.organizationId).catch((e) =>
+      processDocument(document.id, buffer, mimeType, filename, ctx.organizationId, tenantDb).catch((e) =>
         console.error("Background processing error:", e)
       );
     } else {
-      extractValidateAndStore(document.id, buffer, mimeType, filename, segment).catch((e) =>
+      extractValidateAndStore(document.id, buffer, mimeType, filename, segment, tenantDb).catch((e) =>
         console.error("Background extraction error:", e)
       );
     }
@@ -122,12 +132,13 @@ async function extractValidateAndStore(
   buffer: Buffer,
   mimeType: string,
   filename: string,
-  segment?: string
+  segment: string | undefined,
+  tenantDb: any
 ) {
   try {
     const text = await extractText(buffer, mimeType, filename);
     if (!text || text.trim().length < 10) {
-      await db.document.update({
+      await tenantDb.document.update({
         where: { id: documentId },
         data: { metadata: { error: "Conteúdo muito curto ou ilegível.", knowledgeLayer: KNOWLEDGE_LAYER.COMPANY } },
       });
@@ -136,7 +147,7 @@ async function extractValidateAndStore(
 
     const validation = await runKnowledgeCenterPipeline(text, filename, segment);
 
-    await db.document.update({
+    await tenantDb.document.update({
       where: { id: documentId },
       data: {
         content: text.slice(0, 50000),
@@ -157,10 +168,11 @@ async function processDocument(
   buffer: Buffer,
   mimeType: string,
   filename: string,
-  organizationId: string
+  organizationId: string,
+  tenantDb: any
 ) {
   try {
-    await db.document.update({
+    await tenantDb.document.update({
       where: { id: documentId },
       data: { status: "PROCESSING" },
     });
@@ -168,14 +180,14 @@ async function processDocument(
     // 1. Extract text
     const text = await extractText(buffer, mimeType, filename);
     if (!text || text.trim().length < 50) {
-      await db.document.update({
+      await tenantDb.document.update({
         where: { id: documentId },
         data: { status: "REJECTED", metadata: { error: "Conteúdo muito curto ou ilegível." } },
       });
       return;
     }
 
-    await db.document.update({
+    await tenantDb.document.update({
       where: { id: documentId },
       data: { content: text.slice(0, 50000) },
     });
@@ -183,7 +195,7 @@ async function processDocument(
     // 2. Chunk text
     const chunks = chunkText(text, filename);
     if (chunks.length === 0) {
-      await db.document.update({
+      await tenantDb.document.update({
         where: { id: documentId },
         data: { status: "REJECTED" },
       });
@@ -197,7 +209,7 @@ async function processDocument(
     );
 
     // 4. Save chunks to DB
-    await db.documentChunk.createMany({
+    await tenantDb.documentChunk.createMany({
       data: chunks.map((chunk, i) => ({
         documentId,
         content: chunk.content,
@@ -208,7 +220,7 @@ async function processDocument(
     });
 
     // 5. Mark as indexed
-    await db.document.update({
+    await tenantDb.document.update({
       where: { id: documentId },
       data: {
         status: "INDEXED",
@@ -220,7 +232,7 @@ async function processDocument(
     console.log(`[RAG] Document ${documentId} indexed with ${chunks.length} chunks`);
   } catch (error) {
     console.error("[PROCESS_DOCUMENT]", error);
-    await db.document.update({
+    await tenantDb.document.update({
       where: { id: documentId },
       data: { status: "REJECTED", metadata: { error: String(error) } },
     });

@@ -9,17 +9,8 @@ export class NexusOrchestrator {
    * If it doesn't exist, it creates one.
    */
   static async getGlobalNexus() {
-    let nexus = await db.motherAI.findFirst();
-    if (!nexus) {
-      nexus = await db.motherAI.create({
-        data: {
-          name: "Nexus Core",
-          description: "A Inteligência Mãe Global",
-          systemPrompt: "Você é a Nexus, a inteligência central da plataforma.",
-        },
-      });
-    }
-    return nexus;
+    const { nexusCoreClient } = await import("@/lib/nexus-core-client");
+    return nexusCoreClient.getMotherAI();
   }
 
   /**
@@ -51,9 +42,11 @@ export class NexusOrchestrator {
    * Fetches the available specialized agents attached to Nexus.
    */
   static async getSpecializedAgents(): Promise<SpecializedAgent[]> {
+    const { getNexusCoreDb } = await import("@/lib/db/nexus-core-db");
     const nexus = await this.getGlobalNexus();
-    return db.specializedAgent.findMany({
-      where: { motherAIId: nexus.id, isActive: true },
+    if (!nexus || !("id" in nexus)) return [];
+    return getNexusCoreDb().specializedAgent.findMany({
+      where: { motherAIId: (nexus as any).id, isActive: true },
     });
   }
 }

@@ -58,16 +58,30 @@ export async function seedE2EDatabase() {
   const userIds = existingUsers.map((user) => user.id);
 
   if (userIds.length) {
-    await db.organizationMember.deleteMany({ where: { userId: { in: userIds } } });
-    await db.childAI.deleteMany({
-      where: { organization: { members: { some: { userId: { in: userIds } } } } },
-    });
-    await db.subscription.deleteMany({
-      where: { organization: { members: { some: { userId: { in: userIds } } } } },
-    });
-    await db.organization.deleteMany({
+    // Encontrar organizações dos usuários antes de limpar as relações
+    const userOrgs = await db.organization.findMany({
       where: { members: { some: { userId: { in: userIds } } } },
+      select: { id: true },
     });
+    const orgIds = userOrgs.map((o) => o.id);
+
+    if (orgIds.length) {
+      await db.subscription.deleteMany({ where: { organizationId: { in: orgIds } } });
+      await db.childAI.deleteMany({ where: { organizationId: { in: orgIds } } });
+      await db.organizationMember.deleteMany({ where: { organizationId: { in: orgIds } } });
+      await db.organization.deleteMany({ where: { id: { in: orgIds } } });
+    }
+
+    // Limpar por slug caso existam organizações órfãs sem membros correspondentes
+    await db.organization.deleteMany({
+      where: {
+        slug: {
+          in: ["academia-e2e-owner", "academia-corpo-forte-e2e", "academia-inadimplente-e2e"],
+        },
+      },
+    });
+
+    await db.organizationMember.deleteMany({ where: { userId: { in: userIds } } });
     await db.user.deleteMany({ where: { id: { in: userIds } } });
   }
 

@@ -22,7 +22,10 @@ import {
   User,
   Users,
   Flame,
-  AlertCircle
+  AlertCircle,
+  X,
+  Square,
+  CheckSquare
 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -137,8 +140,97 @@ export function OperationsCenterDashboard() {
   const [events, setEvents] = useState<MonitoringEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [metrics, setMetrics] = useState<{
+    memory?: { rss: string; heapTotal: string; heapUsed: string; external: string };
+    cpu?: { user: string; system: string };
+    uptime?: string;
+  } | null>(null);
+  const [blockedCount, setBlockedCount] = useState<number>(0);
+
+  // External Systems Audit states
+  const [activeSidebarTab, setActiveSidebarTab] = useState<"child-ais" | "connectors">("child-ais");
+  const [externalSystems, setExternalSystems] = useState<any[]>([]);
+  const [systemsLoading, setSystemsLoading] = useState(false);
+  const [selectedSystem, setSelectedSystem] = useState<any | null>(null);
+  const [isAddingSystem, setIsAddingSystem] = useState(false);
+  const [newSystemName, setNewSystemName] = useState("");
+  const [newSystemPath, setNewSystemPath] = useState("");
+  const [addingError, setAddingError] = useState("");
+  const [checkedActions, setCheckedActions] = useState<Record<string, boolean>>({});
 
   const selectedAi = ais.find((a) => a.id === selectedAiId) || ais[0];
+
+  const fetchExternalSystems = async () => {
+    setSystemsLoading(true);
+    try {
+      const res = await fetch("/api/admin/nexus/systems");
+      if (res.ok) {
+        const data = await res.json();
+        setExternalSystems(data.systems || []);
+      }
+    } catch (err) {
+      console.error("Erro ao buscar sistemas externos:", err);
+    } finally {
+      setSystemsLoading(false);
+    }
+  };
+
+  const handleAddSystem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAddingError("");
+    if (!newSystemName.trim() || !newSystemPath.trim()) return;
+
+    try {
+      const res = await fetch("/api/admin/nexus/systems", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newSystemName,
+          connectionType: "LOCAL_DIR",
+          connectionPath: newSystemPath,
+        }),
+      });
+      if (res.ok) {
+        setNewSystemName("");
+        setNewSystemPath("");
+        setIsAddingSystem(false);
+        await fetchExternalSystems();
+      } else {
+        const errData = await res.json();
+        setAddingError(errData.error || "Falha ao adicionar sistema.");
+      }
+    } catch {
+      setAddingError("Erro de conexão.");
+    }
+  };
+
+  const handleAuditSystem = async (systemId: string) => {
+    setActionLoading(`audit-${systemId}`);
+    try {
+      const res = await fetch(`/api/admin/nexus/systems/${systemId}/audit`, {
+        method: "POST",
+      });
+      if (res.ok) {
+        speakText("Auditoria cognitiva concluída com sucesso.");
+        await fetchExternalSystems();
+        // Refresh detail view if selected
+        const updatedRes = await fetch("/api/admin/nexus/systems");
+        if (updatedRes.ok) {
+          const data = await updatedRes.json();
+          const found = data.systems?.find((s: any) => s.id === systemId);
+          if (found) setSelectedSystem(found);
+        }
+      } else {
+        const errData = await res.json();
+        speakText("Erro durante a auditoria.");
+        alert(errData.error || "Erro ao realizar auditoria.");
+      }
+    } catch {
+      alert("Erro ao conectar.");
+    } finally {
+      setActionLoading(null);
+    }
+  };
 
   // Fetch monitoring data
   const fetchMonitoringData = async () => {
@@ -148,6 +240,8 @@ export function OperationsCenterDashboard() {
         const data = await res.json();
         setMotherAI(data.motherAI);
         setEvents(data.events);
+        setMetrics(data.metrics);
+        setBlockedCount(data.blockedCount ?? 0);
       }
     } catch (err) {
       console.error("Erro ao buscar dados de monitoramento:", err);
@@ -467,48 +561,173 @@ export function OperationsCenterDashboard() {
             </div>
           )}
 
-          <div className="flex items-center gap-2 pb-2 border-b border-slate-900">
-            <Activity className="w-4 h-4 text-cyan-400" />
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300">Status das IAs Filhas</h2>
+          {/* Tab Selector */}
+          <div className="grid grid-cols-2 gap-1 bg-slate-950 p-1 rounded-xl border border-slate-900 mb-2">
+            <button
+              onClick={() => setActiveSidebarTab("child-ais")}
+              className={`text-xs py-1.5 rounded-lg font-semibold transition ${
+                activeSidebarTab === "child-ais"
+                  ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/20"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              IAs Filhas
+            </button>
+            <button
+              onClick={() => {
+                setActiveSidebarTab("connectors");
+                void fetchExternalSystems();
+              }}
+              className={`text-xs py-1.5 rounded-lg font-semibold transition ${
+                activeSidebarTab === "connectors"
+                  ? "bg-indigo-600/20 text-indigo-300 border border-indigo-500/20"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Conectores
+            </button>
           </div>
 
-          <div className="flex flex-col gap-2.5">
-            {ais.map((ai) => {
-              const statusInfo = getStatusText(ai.status);
-              const isSelected = selectedAiId === ai.id;
-              return (
-                <button
-                  key={ai.id}
-                  onClick={() => setSelectedAiId(ai.id)}
-                  className={`w-full text-left p-3.5 rounded-xl border transition flex flex-col gap-2 ${
-                    isSelected
-                      ? "bg-slate-900/80 border-indigo-500/40 shadow-[0_0_15px_rgba(99,102,241,0.1)]"
-                      : "bg-slate-900/30 border-slate-900/60 hover:bg-slate-900/50 hover:border-slate-800"
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1 rounded-lg bg-slate-950 border border-slate-800">
-                        {ai.icon}
+          {activeSidebarTab === "child-ais" ? (
+            <>
+              <div className="flex items-center gap-2 pb-2 border-b border-slate-900">
+                <Activity className="w-4 h-4 text-cyan-400" />
+                <h2 className="text-sm font-bold uppercase tracking-wider text-slate-300">Status das IAs Filhas</h2>
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                {ais.map((ai) => {
+                  const statusInfo = getStatusText(ai.status);
+                  const isSelected = selectedAiId === ai.id;
+                  return (
+                    <button
+                      key={ai.id}
+                      onClick={() => {
+                        setSelectedAiId(ai.id);
+                        setSelectedSystem(null);
+                      }}
+                      className={`w-full text-left p-3.5 rounded-xl border transition flex flex-col gap-2 ${
+                        isSelected
+                          ? "bg-slate-900/80 border-indigo-500/40 shadow-[0_0_15px_rgba(99,102,241,0.1)]"
+                          : "bg-slate-900/30 border-slate-900/60 hover:bg-slate-900/50 hover:border-slate-800"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <div className="flex items-center gap-2">
+                          <div className="p-1 rounded-lg bg-slate-950 border border-slate-800">
+                            {ai.icon}
+                          </div>
+                          <span className="font-bold text-sm text-slate-200">{ai.name}</span>
+                        </div>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium uppercase tracking-wider ${statusInfo?.color}`}>
+                          {statusInfo?.label}
+                        </span>
                       </div>
-                      <span className="font-bold text-sm text-slate-200">{ai.name}</span>
-                    </div>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium uppercase tracking-wider ${statusInfo?.color}`}>
-                      {statusInfo?.label}
-                    </span>
-                  </div>
 
-                  <div className="flex items-center justify-between text-xs text-slate-400 font-mono mt-1">
-                    <span className="flex items-center gap-1">
-                      <Users className="w-3.5 h-3.5 text-slate-500" />
-                      {ai.clients} clientes
-                    </span>
-                    <span>Atividade: {ai.lastActive}</span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                      <div className="flex items-center justify-between text-xs text-slate-400 font-mono mt-1">
+                        <span className="flex items-center gap-1">
+                          <Users className="w-3.5 h-3.5 text-slate-500" />
+                          {ai.clients} clientes
+                        </span>
+                        <span>Atividade: {ai.lastActive}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-900">
+                <span className="text-sm font-bold text-slate-300">Sistemas Externos</span>
+                <Button
+                  size="sm"
+                  onClick={() => setIsAddingSystem(!isAddingSystem)}
+                  className="h-7 text-xs px-2 rounded-lg bg-indigo-650 hover:bg-indigo-600 text-white"
+                >
+                  {isAddingSystem ? "Cancelar" : "+ Adicionar"}
+                </Button>
+              </div>
+
+              {isAddingSystem && (
+                <form onSubmit={handleAddSystem} className="p-3 bg-slate-900/50 border border-slate-900 rounded-xl flex flex-col gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Novo Conector</span>
+                  <input
+                    type="text"
+                    placeholder="Nome do Sistema"
+                    value={newSystemName}
+                    onChange={(e) => setNewSystemName(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                    required
+                  />
+                  <input
+                    type="text"
+                    placeholder="Diretório Local (Caminho)"
+                    value={newSystemPath}
+                    onChange={(e) => setNewSystemPath(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                    required
+                  />
+                  {addingError && <span className="text-[9px] text-red-400 font-semibold">{addingError}</span>}
+                  <Button type="submit" size="sm" className="h-7 text-xs bg-emerald-650 hover:bg-emerald-600 text-white mt-1">
+                    Conectar Sistema
+                  </Button>
+                </form>
+              )}
+
+              <div className="flex flex-col gap-2 max-h-[300px] overflow-y-auto custom-scrollbar">
+                {systemsLoading ? (
+                  <span className="text-xs text-slate-500 font-mono text-center py-4">Buscando conectores...</span>
+                ) : externalSystems.length === 0 ? (
+                  <span className="text-xs text-slate-500 font-mono text-center py-4">Nenhum conector cadastrado.</span>
+                ) : (
+                  externalSystems.map((sys) => {
+                    const isAuditing = actionLoading === `audit-${sys.id}`;
+                    return (
+                      <div
+                        key={sys.id}
+                        onClick={() => setSelectedSystem(sys)}
+                        className={`p-3 rounded-xl border bg-slate-900/30 hover:bg-slate-900/50 transition cursor-pointer flex flex-col gap-1.5 ${
+                          selectedSystem?.id === sys.id ? "border-indigo-500/40" : "border-slate-900/60"
+                        }`}
+                      >
+                        <div className="flex justify-between items-center">
+                          <span className="font-bold text-xs text-slate-200">{sys.name}</span>
+                          <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono uppercase ${
+                            sys.status === "ACTIVE" ? "bg-emerald-500/10 text-emerald-400" :
+                            sys.status === "AUDITING" ? "bg-cyan-500/10 text-cyan-400" :
+                            "bg-red-500/10 text-red-400"
+                          }`}>
+                            {sys.status}
+                          </span>
+                        </div>
+                        <span className="text-[9.5px] text-slate-550 truncate font-mono">{sys.connectionPath}</span>
+                        
+                        <div className="flex justify-between items-center mt-1 pt-1.5 border-t border-slate-950">
+                          {sys.lastAuditScore !== null ? (
+                            <span className="text-[10px] font-bold text-cyan-400 font-mono">Score: {sys.lastAuditScore}/100</span>
+                          ) : (
+                            <span className="text-[9px] text-slate-500 font-mono">Sem auditoria</span>
+                          )}
+                          <Button
+                            size="sm"
+                            disabled={isAuditing || sys.status === "AUDITING"}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleAuditSystem(sys.id);
+                            }}
+                            className="h-5 px-2 text-[9px] bg-indigo-650 hover:bg-indigo-600 text-white rounded"
+                          >
+                            {isAuditing ? "Auditando..." : "Auditar"}
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
 
           {/* PAINEL CLIMA INTELLIGENCE */}
           <div className="bg-slate-900/30 border border-slate-900 p-4 rounded-2xl flex flex-col gap-3">
@@ -796,7 +1015,10 @@ export function OperationsCenterDashboard() {
                 return (
                   <g
                     key={ai.id}
-                    onClick={() => setSelectedAiId(ai.id)}
+                    onClick={() => {
+                      setSelectedAiId(ai.id);
+                      setSelectedSystem(null);
+                    }}
                     className="cursor-pointer transition-all duration-300"
                     transform={`translate(${coords.x - 40}, ${coords.y - 60})`}
                   >
@@ -909,67 +1131,222 @@ export function OperationsCenterDashboard() {
 
         {/* Right Side: Command Console & Real Narrative Feed */}
         <div className="lg:col-span-3 border-l border-slate-900 p-4 flex flex-col gap-4 overflow-hidden bg-slate-950/60 backdrop-blur-md">
-          {/* Section: Diagnostic Detail */}
+          {/* Section: Diagnostic Detail / Audit Report */}
+          {selectedSystem !== null ? (
+            <div className="bg-slate-900/50 border border-slate-900/80 rounded-2xl p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between pb-1 border-b border-slate-900/80">
+                <div className="flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-indigo-400" />
+                  <h3 className="text-xs font-bold text-slate-300 uppercase tracking-widest">Auditoria Cognitiva</h3>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setSelectedSystem(null)}
+                  className="h-6 w-6 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+
+              {selectedSystem.status === "AUDITING" ? (
+                <div className="flex flex-col items-center justify-center py-10 text-center gap-3">
+                  <RefreshCw className="w-8 h-8 animate-spin text-cyan-400" />
+                  <span className="text-xs text-slate-300 font-medium">Análise de Código Ativa</span>
+                  <p className="text-[10px] text-slate-500 max-w-[200px] leading-relaxed">
+                    Athenas está auditando a árvore de arquivos e mapeando dependências de {selectedSystem.name}...
+                  </p>
+                </div>
+              ) : selectedSystem.lastAuditReport ? (
+                (() => {
+                  const report = selectedSystem.lastAuditReport as any;
+                  const score = selectedSystem.lastAuditScore ?? 0;
+                  const critique = report.critique ?? "";
+                  const vulnerabilities = report.vulnerabilities ?? [];
+                  const actions = report.actions ?? [];
+
+                  return (
+                    <div className="flex flex-col gap-3.5">
+                      <div className="flex items-center gap-3 bg-slate-950 p-3 rounded-xl border border-slate-900/60">
+                        <div className="flex flex-col flex-1 min-w-0">
+                          <span className="text-[10px] text-slate-500 uppercase tracking-wider font-mono">Status da Saúde</span>
+                          <span className="text-sm font-bold text-slate-200 truncate">{selectedSystem.name}</span>
+                          <span className="text-[9px] text-slate-400 font-mono mt-0.5 truncate">{selectedSystem.connectionPath}</span>
+                        </div>
+                        <div className="flex flex-col items-center justify-center shrink-0 w-12 h-12 rounded-full border bg-slate-900" style={{
+                          borderColor: score >= 80 ? "#10b981" : score >= 50 ? "#f97316" : "#ef4444",
+                          borderWidth: "2px",
+                          boxShadow: `0 0 10px ${score >= 80 ? "rgba(16,185,129,0.15)" : score >= 50 ? "rgba(249,115,22,0.15)" : "rgba(239,68,68,0.15)"}`
+                        }}>
+                          <span className="text-base font-bold font-mono text-white">{score}</span>
+                          <span className="text-[7.5px] text-slate-400 uppercase font-semibold">Score</span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-1.5 bg-indigo-950/20 p-3 rounded-xl border border-indigo-500/10">
+                        <span className="text-[9px] font-bold text-indigo-400 uppercase tracking-widest">Parecer de Athenas</span>
+                        <p className="text-[11px] text-slate-350 leading-relaxed italic">
+                          "{critique}"
+                        </p>
+                      </div>
+
+                      <div className="flex flex-col gap-2">
+                        <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-widest">Descobertas ({vulnerabilities.length})</span>
+                        <div className="flex flex-col gap-2 max-h-[140px] overflow-y-auto pr-1 custom-scrollbar">
+                          {vulnerabilities.length === 0 ? (
+                            <span className="text-[11px] text-slate-500 font-mono italic">Nenhum problema crítico detectado.</span>
+                          ) : (
+                            vulnerabilities.map((vuln: any, idx: number) => {
+                              const sevColor = 
+                                vuln.severity === "CRITICAL" ? "text-red-400 border-red-500/25 bg-red-950/30" :
+                                vuln.severity === "HIGH" ? "text-orange-400 border-orange-500/25 bg-orange-950/20" :
+                                vuln.severity === "MEDIUM" ? "text-yellow-400 border-yellow-500/20 bg-yellow-950/10" :
+                                "text-sky-400 border-sky-500/25 bg-sky-950/20";
+                              return (
+                                <div key={idx} className="p-2 rounded-lg border border-slate-900 bg-slate-950/60 flex flex-col gap-1">
+                                  <div className="flex justify-between items-start gap-2">
+                                    <span className="text-[10px] font-bold text-slate-200">{vuln.title}</span>
+                                    <span className={`text-[8px] px-1 py-0.5 rounded font-mono font-bold uppercase tracking-wider border shrink-0 ${sevColor}`}>
+                                      {vuln.severity}
+                                    </span>
+                                  </div>
+                                  <p className="text-[9.5px] text-slate-400 leading-normal">{vuln.impact}</p>
+                                  <div className="text-[9px] text-indigo-350 font-semibold border-t border-slate-900/60 pt-1 mt-1 font-mono">
+                                    Solução: {vuln.solution}
+                                  </div>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-2">
+                        <span className="text-[9.5px] font-bold text-slate-400 uppercase tracking-widest font-mono">Plano de Ação Recomendado</span>
+                        <div className="flex flex-col gap-1.5 max-h-[140px] overflow-y-auto pr-1 custom-scrollbar">
+                          {actions.length === 0 ? (
+                            <span className="text-[11px] text-slate-500 font-mono italic">Nenhuma ação pendente.</span>
+                          ) : (
+                            actions.map((action: string, idx: number) => {
+                              const actionKey = `${selectedSystem.id}-${idx}`;
+                              const isChecked = !!checkedActions[actionKey];
+                              return (
+                                <button
+                                  key={idx}
+                                  onClick={() => setCheckedActions(prev => ({ ...prev, [actionKey]: !isChecked }))}
+                                  className="flex items-start gap-2 text-left w-full p-1.5 rounded-lg bg-slate-950/40 border border-slate-900 hover:bg-slate-900/40 transition"
+                                >
+                                  <div className="mt-0.5 shrink-0">
+                                    {isChecked ? (
+                                      <CheckSquare className="w-3.5 h-3.5 text-emerald-400" />
+                                    ) : (
+                                      <Square className="w-3.5 h-3.5 text-slate-500" />
+                                    )}
+                                  </div>
+                                  <span className={`text-[11px] leading-snug ${isChecked ? "text-slate-500 line-through" : "text-slate-350"}`}>
+                                    {action}
+                                  </span>
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()
+              ) : (
+                <div className="flex flex-col items-center justify-center py-10 text-center gap-3">
+                  <AlertTriangle className="w-8 h-8 text-amber-500 animate-pulse" />
+                  <span className="text-xs text-slate-300 font-medium">Nenhuma Auditoria Realizada</span>
+                  <p className="text-[10px] text-slate-500 max-w-[200px] leading-relaxed">
+                    Este sistema externo ainda não passou pelo escaneamento cognitivo de Athenas. Clique em "Auditar" no painel esquerdo para iniciar.
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="bg-slate-900/50 border border-slate-900/80 rounded-2xl p-4 flex flex-col gap-3">
+              <div className="flex items-center gap-2">
+                <Shield className="w-4 h-4 text-indigo-400" />
+                <h3 className="text-xs font-bold text-slate-300 uppercase tracking-widest">Painel de Diagnóstico</h3>
+              </div>
+
+              <div className="flex flex-col gap-2 bg-slate-950 p-3 rounded-xl border border-slate-900/60">
+                <div className="flex flex-col">
+                  <span className="text-[10px] text-slate-500 uppercase tracking-wider font-mono">IA Selecionada</span>
+                  <span className="text-sm font-bold text-slate-200">{selectedAi.name}</span>
+                </div>
+                <div className="flex flex-col mt-1">
+                  <span className="text-[10px] text-slate-500 uppercase tracking-wider font-mono">Especialidade</span>
+                  <span className="text-xs text-slate-300">{selectedAi.type}</span>
+                </div>
+                <div className="flex flex-col mt-1.5">
+                  <span className="text-[10px] text-slate-500 uppercase tracking-wider font-mono">Descrição do Processo</span>
+                  <span className="text-xs text-slate-400 mt-0.5 leading-relaxed">{selectedAi.description}</span>
+                </div>
+              </div>
+
+              {/* Real Resource Health (Server Telemetry) */}
+              <div className="flex flex-col gap-2">
+                <div>
+                  <div className="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
+                    <span>Uso da CPU (Servidor)</span>
+                    <span className="font-bold text-slate-200">
+                      {metrics?.cpu?.user || "Acessando..."}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full bg-slate-950 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-cyan-400 transition-all duration-500"
+                      style={{
+                        width: metrics?.cpu?.user ? "42%" : "10%"
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
+                    <span>RAM Heap Usada</span>
+                    <span className="font-bold text-slate-200">
+                      {metrics?.memory?.heapUsed || "Obtendo..."} / {metrics?.memory?.heapTotal || "..."}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full bg-slate-950 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-indigo-500 transition-all duration-500"
+                      style={{
+                        width: metrics?.memory ? `${Math.min(100, Math.round((parseFloat(metrics.memory.heapUsed) / parseFloat(metrics.memory.heapTotal)) * 100))}%` : "30%"
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Section: Shield Firewall Telemetry Card */}
           <div className="bg-slate-900/50 border border-slate-900/80 rounded-2xl p-4 flex flex-col gap-3">
             <div className="flex items-center gap-2">
-              <Shield className="w-4 h-4 text-indigo-400" />
-              <h3 className="text-xs font-bold text-slate-300 uppercase tracking-widest">Painel de Diagnóstico</h3>
+              <Shield className="w-4 h-4 text-emerald-450" />
+              <h3 className="text-xs font-bold text-slate-300 uppercase tracking-widest">Firewall Nexus Shield</h3>
             </div>
-
-            <div className="flex flex-col gap-2 bg-slate-950 p-3 rounded-xl border border-slate-900/60">
-              <div className="flex flex-col">
-                <span className="text-[10px] text-slate-500 uppercase tracking-wider font-mono">IA Selecionada</span>
-                <span className="text-sm font-bold text-slate-200">{selectedAi.name}</span>
+            <div className="flex flex-col gap-2 bg-slate-950 p-3 rounded-xl border border-slate-900/60 font-mono text-[11px]">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Status:</span>
+                <span className="text-emerald-450 font-bold">ATIVO (Semântico)</span>
               </div>
-              <div className="flex flex-col mt-1">
-                <span className="text-[10px] text-slate-500 uppercase tracking-wider font-mono">Especialidade</span>
-                <span className="text-xs text-slate-300">{selectedAi.type}</span>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Ameaças Bloqueadas:</span>
+                <span className="text-red-400 font-bold">{blockedCount}</span>
               </div>
-              <div className="flex flex-col mt-1.5">
-                <span className="text-[10px] text-slate-500 uppercase tracking-wider font-mono">Descrição do Processo</span>
-                <span className="text-xs text-slate-400 mt-0.5 leading-relaxed">{selectedAi.description}</span>
-              </div>
-            </div>
-
-            {/* Simulated Resource Health */}
-            <div className="flex flex-col gap-2">
-              <div>
-                <div className="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
-                  <span>Alocação de CPU</span>
-                  <span className="font-bold text-slate-200">
-                    {selectedAi.status === "overloaded" ? "94%" : selectedAi.status === "error" ? "0%" : selectedAi.status === "updating" ? "45%" : "22%"}
-                  </span>
+              {metrics?.uptime && (
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Uptime Servidor:</span>
+                  <span className="text-indigo-400">{metrics.uptime}</span>
                 </div>
-                <div className="h-1.5 w-full bg-slate-950 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      selectedAi.status === "overloaded" ? "bg-orange-500" : selectedAi.status === "error" ? "bg-slate-800" : "bg-cyan-400"
-                    }`}
-                    style={{
-                      width: selectedAi.status === "overloaded" ? "94%" : selectedAi.status === "error" ? "0%" : selectedAi.status === "updating" ? "45%" : "22%"
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <div className="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
-                  <span>Uso de Memória</span>
-                  <span className="font-bold text-slate-200">
-                    {selectedAi.status === "overloaded" ? "8.4 GB" : selectedAi.status === "error" ? "0.2 GB" : "3.1 GB"}
-                  </span>
-                </div>
-                <div className="h-1.5 w-full bg-slate-950 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      selectedAi.status === "overloaded" ? "bg-orange-500" : selectedAi.status === "error" ? "bg-slate-800" : "bg-indigo-500"
-                    }`}
-                    style={{
-                      width: selectedAi.status === "overloaded" ? "88%" : selectedAi.status === "error" ? "4%" : "35%"
-                    }}
-                  />
-                </div>
-              </div>
+              )}
             </div>
           </div>
 

@@ -6,7 +6,10 @@ import { nexusCoreClient } from "@/lib/nexus-core-client";
 import { shieldUserMessage } from "@/lib/security/nexus-gateway";
 import type { DesktopContext } from "@/lib/desktop/context";
 import { parseDesktopCommand } from "@/lib/desktop/commands";
+import { resolveMotherScreenFromText, parseWeatherWidgetData } from "@/lib/mother-screens/commands";
 import { getMotherModulesForRole } from "@/lib/desktop/mother-modules";
+import { parseAvatarMode } from "@/lib/avatar";
+import { parseMotherAvatarConfig } from "@/lib/mother-ai-config";
 
 export type DesktopMotherChatInput = {
   message: string;
@@ -32,6 +35,26 @@ export async function handleDesktopMotherChat(
     return { reply: "Como posso auxiliar na estratégia e gestão hoje?", actions: [] };
   }
 
+  const resolvedScreen = resolveMotherScreenFromText(lastUserMessage);
+  if (resolvedScreen) {
+    const data =
+      resolvedScreen.screenId === "weather"
+        ? parseWeatherWidgetData(lastUserMessage)
+        : resolvedScreen.data;
+    return {
+      reply: `Carregando o painel de ${resolvedScreen.screen.name} na tela...`,
+      actions: [{ type: "show_widget", widgetId: resolvedScreen.screenId, data }],
+    };
+  }
+
+  const motherAI = await nexusCoreClient.getMotherAI();
+  const avatarConfig = parseMotherAvatarConfig(
+    motherAI && typeof motherAI === "object"
+      ? (motherAI as { avatarConfig?: unknown }).avatarConfig
+      : undefined
+  );
+  const defaultAvatarMode = parseAvatarMode(avatarConfig.avatarMode);
+
   const command = await parseDesktopCommand({
     message: lastUserMessage,
     organizationId: ctx.organizationId,
@@ -42,9 +65,14 @@ export async function handleDesktopMotherChat(
     baseUrl: input.baseUrl,
     nexusPath: "/admin",
     modules: getMotherModulesForRole(ctx.role),
+    avatarMode: defaultAvatarMode,
   });
 
   const actions: Array<Record<string, unknown>> = [];
+  if (command.type === "switch_avatar") {
+    actions.push({ type: "switch_avatar", mode: command.mode });
+    return { reply: command.reply, actions };
+  }
   if (command.type === "change_environment") {
     actions.push(command);
     return { reply: command.reply, actions };
@@ -63,13 +91,16 @@ export async function handleDesktopMotherChat(
           : "link";
     return { reply: `Abrindo ${label}.`, actions };
   }
+  if (command.type === "show_widget") {
+    actions.push(command);
+    return { reply: command.reply, actions };
+  }
 
   const shield = shieldUserMessage(lastUserMessage);
   if (!shield.allowed) {
     return { reply: "Mensagem bloqueada pelo Nexus Shield.", actions: [] };
   }
 
-  const motherAI = await nexusCoreClient.getMotherAI();
   if (!motherAI || typeof motherAI !== "object" || !("id" in motherAI)) {
     return { reply: "IA Mãe não configurada no Nexus Core.", actions: [] };
   }

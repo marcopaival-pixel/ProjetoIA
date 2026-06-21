@@ -48,6 +48,7 @@ export type DesktopConfig = {
     type: string;
     primaryColor: string;
     accentColor: string;
+    mode?: "orbital" | "human";
   };
   voice?: { enabled: boolean; pushToTalk: boolean; wakeWordEnabled: boolean; voiceId?: string };
   showWrittenResponse?: boolean;
@@ -67,6 +68,9 @@ export type ChatAction = {
   url?: string;
   path?: string;
   label?: string;
+  widgetId?: string;
+  data?: any;
+  mode?: "orbital" | "human";
 };
 
 export type ChatResponse = {

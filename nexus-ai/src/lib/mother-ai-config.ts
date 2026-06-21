@@ -3,6 +3,7 @@ export type MotherAvatarConfig = {
   url?: string | null;
   primaryColor?: string;
   accentColor?: string;
+  avatarMode?: "orbital" | "human";
 };
 
 export function parseMotherAvatarConfig(config: unknown): MotherAvatarConfig {

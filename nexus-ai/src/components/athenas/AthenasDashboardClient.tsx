@@ -1,17 +1,61 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { SideNavigation } from "./SideNavigation";
 import { TopStatusHeader } from "./TopStatusHeader";
 import { OrbitalCore, AthenasState } from "./OrbitalCore";
 import { SystemActivityPanel } from "./SystemActivityPanel";
 import { BottomCommandBar } from "./BottomCommandBar";
 import { Mic, Activity, BrainCircuit, Users, BarChart3, Database } from "lucide-react";
+import { WidgetContainer } from "@/components/widgets/WidgetContainer";
+import { useWeather } from "@/contexts/weather-context";
+import {
+  MOTHER_SCREEN_EVENT,
+  parseWeatherWidgetData,
+  resolveMotherScreenFromText,
+} from "@/lib/mother-screens/commands";
 
 import { ChildAIsPanel } from "./ChildAIsPanel";
 
 export function AthenasDashboardLayout({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AthenasState>("listening");
+  const [activeWidget, setActiveWidget] = useState<string | null>(null);
+  const [widgetData, setWidgetData] = useState<Record<string, unknown> | null>(null);
+  const { city } = useWeather();
+
+  useEffect(() => {
+    const openMotherScreen = (event: Event) => {
+      const detail = (event as CustomEvent<{ screenId?: string; data?: Record<string, unknown> }>).detail;
+      if (!detail?.screenId) return;
+      setActiveWidget(detail.screenId);
+      setWidgetData(detail.data ?? { screenId: detail.screenId });
+      setState("speaking");
+      window.setTimeout(() => setState("listening"), 1200);
+    };
+
+    const handleCommand = (event: Event) => {
+      const text = (event as CustomEvent<string>).detail?.trim() ?? "";
+      const resolved = resolveMotherScreenFromText(text);
+      if (!resolved) return;
+
+      event.stopImmediatePropagation();
+      const data =
+        resolved.screenId === "weather"
+          ? parseWeatherWidgetData(text, city || "São Paulo, SP")
+          : resolved.data;
+      setActiveWidget(resolved.screenId);
+      setWidgetData(data);
+      setState("speaking");
+      window.setTimeout(() => setState("listening"), 1200);
+    };
+
+    window.addEventListener(MOTHER_SCREEN_EVENT, openMotherScreen);
+    window.addEventListener("nexus-ai-open-command", handleCommand, true);
+    return () => {
+      window.removeEventListener(MOTHER_SCREEN_EVENT, openMotherScreen);
+      window.removeEventListener("nexus-ai-open-command", handleCommand, true);
+    };
+  }, [city]);
 
   return (
     <div className="min-h-screen bg-[#050b14] overflow-hidden flex flex-col relative font-sans text-white">
@@ -27,6 +71,19 @@ export function AthenasDashboardLayout({ children }: { children: React.ReactNode
           <SideNavigation />
           
           <div className="flex-1 relative flex overflow-hidden">
+            {activeWidget ? (
+              <div className="absolute inset-0 z-30 bg-[#050b14] p-4">
+                <WidgetContainer
+                  widgetId={activeWidget}
+                  data={widgetData ?? undefined}
+                  fullScreen
+                  onClose={() => {
+                    setActiveWidget(null);
+                    setWidgetData(null);
+                  }}
+                />
+              </div>
+            ) : null}
             {/* Central Area: Renders the current route page */}
             {children}
           </div>
@@ -34,7 +91,23 @@ export function AthenasDashboardLayout({ children }: { children: React.ReactNode
           <SystemActivityPanel />
         </div>
 
-        <BottomCommandBar state={state} onStateChange={setState} />
+        <BottomCommandBar
+          state={state}
+          onStateChange={setState}
+          onCommand={(text) => {
+            const resolved = resolveMotherScreenFromText(text);
+            if (!resolved) return false;
+            const data =
+              resolved.screenId === "weather"
+                ? parseWeatherWidgetData(text, city || "São Paulo, SP")
+                : resolved.data;
+            setActiveWidget(resolved.screenId);
+            setWidgetData(data);
+            setState("speaking");
+            window.setTimeout(() => setState("listening"), 1200);
+            return true;
+          }}
+        />
       </div>
 
       {/* MOBILE LAYOUT (KPIs, Chat, Notificações - Sem Orbital) */}

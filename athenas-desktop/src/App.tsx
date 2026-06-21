@@ -16,13 +16,22 @@ import {
 } from "./lib/api";
 import {
   clearDesktopPreferences,
+  loadAvatarModePreference,
   loadShowWrittenPreference,
   loadTextInputPreference,
   loadVoicePreference,
+  saveAvatarModePreference,
   saveShowWrittenPreference,
   saveTextInputPreference,
   saveVoicePreference,
 } from "./lib/preferences";
+import {
+  AVATAR_MODE_LABELS,
+  DEFAULT_AVATAR_MODE,
+  resolveAvatarCommandFromText,
+  toggleAvatarMode,
+  type AvatarMode,
+} from "./lib/avatar";
 import { hideToWidget, openHudWindow, openLoginWindow, type WindowUiMode } from "./lib/window";
 import { useVoiceInput } from "./hooks/useVoiceInput";
 import { useWakeWord } from "./hooks/useWakeWord";
@@ -30,6 +39,7 @@ import { speakReply } from "./components/Avatar";
 import { MotherHud } from "./components/MotherHud";
 import { SettingsMenu } from "./components/SettingsMenu";
 import { WidgetOrb } from "./components/WidgetOrb";
+import { resolveScreenFromText } from "./lib/mother-screens";
 import { cn } from "./lib/cn";
 import type { AvatarState } from "./lib/voice";
 
@@ -72,11 +82,16 @@ export default function App() {
     "normal" | "success" | "warning" | "error" | "learning" | "green" | "blue" | "yellow" | "orange" | "red" | "purple" | "black-red"
   >(isMother ? "green" : "normal");
   const [lastUserQuery, setLastUserQuery] = useState("");
+  const [avatarMode, setAvatarMode] = useState<AvatarMode>(DEFAULT_AVATAR_MODE);
 
   const [currentEnvironment, setCurrentEnvironment] = useState<string>("normal");
   const [creativePrompt, setCreativePrompt] = useState<string>("");
   const [isGeneratingCreative, setIsGeneratingCreative] = useState<boolean>(false);
   const [showDashboard, setShowDashboard] = useState<boolean>(true);
+
+  // Widget States
+  const [activeWidget, setActiveWidget] = useState<string | null>(null);
+  const [widgetData, setWidgetData] = useState<any>(null);
 
   // States for IA Mãe health monitor
   const [systemHealth, setSystemHealth] = useState({
@@ -283,6 +298,18 @@ export default function App() {
     }, 2500);
   }, [voiceEnabled, selectedVoice]);
 
+  const handleAvatarModeChange = useCallback((mode: AvatarMode, speakConfirmation = false) => {
+    setAvatarMode(mode);
+    saveAvatarModePreference(mode);
+    if (speakConfirmation && voiceEnabled) {
+      speakReply(`Modo ${AVATAR_MODE_LABELS[mode]} ativado.`, setAvatarState, selectedVoice);
+    }
+  }, [voiceEnabled, selectedVoice]);
+
+  const handleToggleAvatarMode = useCallback(() => {
+    handleAvatarModeChange(toggleAvatarMode(avatarMode), true);
+  }, [avatarMode, handleAvatarModeChange]);
+
   async function executeActions(actions: ChatAction[] | undefined) {
     if (!actions?.length) return;
     for (const action of actions) {
@@ -298,8 +325,24 @@ export default function App() {
       if (action.type === "toggle_dashboard") {
         setShowDashboard(!!(action as any).visible);
       }
+      if (action.type === "show_widget") {
+        setActiveWidget(action.widgetId || null);
+        setWidgetData(action.data || null);
+        if (action.widgetId) setShowDashboard(true);
+      }
       if (action.type === "open_module" || action.type === "open_nexus" || action.type === "open_url") {
         if (action.url) await openExternalUrl(action.url);
+      }
+      if (action.type === "execute_local") {
+        const program = (action as any).program;
+        const args = (action as any).args || [];
+        if (program && "__TAURI__" in window) {
+          const { invoke } = await import("@tauri-apps/api/core");
+          await invoke("execute_local_command", { program, args }).catch((e) => console.error(e));
+        }
+      }
+      if (action.type === "switch_avatar" && action.mode) {
+        handleAvatarModeChange(action.mode, false);
       }
     }
   }
@@ -311,8 +354,46 @@ export default function App() {
       setInput("");
       setLastUserQuery(userMessage);
 
-      // Defina emoção inicial com base na intenção
+      const avatarCmd = resolveAvatarCommandFromText(userMessage, avatarMode);
+      if (avatarCmd.matched) {
+        handleAvatarModeChange(avatarCmd.mode, false);
+        setLoading(false);
+        setAvatarState("idle");
+        if (showWrittenResponse) {
+          setMessages((prev) => [
+            ...prev,
+            { role: "user", content: userMessage },
+            { role: "assistant", content: avatarCmd.reply },
+          ]);
+        }
+        if (voiceEnabled) {
+          speakReply(avatarCmd.reply, setAvatarState, selectedVoice);
+        }
+        return;
+      }
+
       const userMessageLower = userMessage.toLowerCase();
+      
+      const resolved = resolveScreenFromText(userMessage);
+      if (resolved) {
+        setActiveWidget(resolved.screenId);
+        setWidgetData(resolved.data);
+        setShowDashboard(true);
+        setLoading(false);
+        setAvatarState("idle");
+        if (showWrittenResponse) {
+          setMessages((prev) => [
+            ...prev,
+            { role: "user", content: userMessage },
+            { role: "assistant", content: `Aqui está o painel de ${resolved.name}!` },
+          ]);
+        }
+        if (voiceEnabled) {
+          speakReply(`Aqui está o painel de ${resolved.name} na sua tela.`, setAvatarState, selectedVoice);
+        }
+        return;
+      }
+
       if (userMessageLower.includes("treino") || userMessageLower.includes("academia") || userMessageLower.includes("treinamento")) {
         setCurrentEmotion("learning");
       } else {
@@ -367,7 +448,7 @@ export default function App() {
         setLoading(false);
       }
     },
-    [session, showWrittenResponse, conversationId, config?.defaultChildAIId, voiceEnabled, selectedVoice]
+    [session, showWrittenResponse, conversationId, config?.defaultChildAIId, voiceEnabled, selectedVoice, avatarMode, handleAvatarModeChange]
   );
 
   const voice = useVoiceInput({
@@ -467,6 +548,11 @@ export default function App() {
       const serverTextInput = isMother ? false : true;
       setShowWrittenResponse(loadShowWrittenPreference(serverWritten));
       setAllowTextInput(loadTextInputPreference(serverTextInput));
+      setAvatarMode(
+        loadAvatarModePreference(
+          (cfg.avatar?.mode as AvatarMode | undefined) ?? DEFAULT_AVATAR_MODE
+        )
+      );
 
       if (messages.length === 0) {
         const persona = cfg.personaName ?? (isMother ? "Athenas IA Mãe" : "Athenas");
@@ -527,6 +613,10 @@ export default function App() {
     clearDesktopPreferences();
     setUiMode("login");
     await openLoginWindow();
+  }
+
+  function handleAvatarModeSelect(mode: AvatarMode) {
+    handleAvatarModeChange(mode, false);
   }
 
   function handleShowWrittenChange(value: boolean) {
@@ -679,10 +769,15 @@ export default function App() {
           onSetGeneratingCreative={setIsGeneratingCreative}
           showDashboard={showDashboard}
           onSetShowDashboard={setShowDashboard}
+          activeWidget={activeWidget}
+          widgetData={widgetData}
+          onCloseWidget={() => setActiveWidget(null)}
           systemHealth={isMother ? systemHealth : undefined}
           isCorrecting={isMother ? isCorrecting : undefined}
           onTriggerCorrection={isMother ? handleTriggerCorrection : undefined}
           onSimulateStatus={isMother ? handleSimulateStatus : undefined}
+          avatarMode={isMother ? avatarMode : undefined}
+          onToggleAvatarMode={isMother ? handleToggleAvatarMode : undefined}
         />
       )}
 
@@ -693,6 +788,8 @@ export default function App() {
         allowTextInput={allowTextInput}
         voiceEnabled={voiceEnabled}
         isMother={isMother}
+        avatarMode={avatarMode}
+        onAvatarModeChange={handleAvatarModeSelect}
         selectedVoice={selectedVoice}
         onShowWrittenChange={handleShowWrittenChange}
         onTextInputChange={handleTextInputChange}

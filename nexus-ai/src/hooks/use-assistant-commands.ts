@@ -2,6 +2,13 @@ import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { useUiSettings } from "@/contexts/ui-settings-context";
 import { useChildrenAi } from "@/contexts/children-ai-context";
+import { useWeather } from "@/contexts/weather-context";
+import {
+  dispatchMotherScreen,
+  resolveMotherScreenFromText,
+  parseWeatherWidgetData,
+} from "@/lib/mother-screens/commands";
+import { resolveAvatarCommandFromText } from "@/lib/avatar";
 
 export type AssistantCommandFeedback = {
   text: string;
@@ -12,12 +19,39 @@ export type AssistantCommandFeedback = {
 export function useAssistantCommands(options?: { enableOrchestration?: boolean }) {
   const enableOrchestration = options?.enableOrchestration ?? true;
   const router = useRouter();
-  const { updateUiSettings } = useUiSettings();
+  const { uiSettings, updateUiSettings } = useUiSettings();
   const { availableAIs, summonAI, dismissAI, dismissAll } = useChildrenAi();
+  const { city } = useWeather();
 
   const parseCommand = useCallback(
     (transcript: string): AssistantCommandFeedback | null => {
       const lower = transcript.toLowerCase();
+
+      if (enableOrchestration) {
+        const avatarCmd = resolveAvatarCommandFromText(transcript, uiSettings.avatarMode);
+        if (avatarCmd.matched) {
+          return {
+            text: avatarCmd.reply,
+            action: () => updateUiSettings({ avatarMode: avatarCmd.mode }),
+            shouldClose: false,
+          };
+        }
+      }
+
+      const resolved = resolveMotherScreenFromText(lower);
+      if (resolved) {
+        return {
+          text: `Abrindo o painel de ${resolved.screen.name} na sua tela.`,
+          action: () => {
+            const data =
+              resolved.screenId === "weather"
+                ? parseWeatherWidgetData(transcript, city || "São Paulo, SP")
+                : resolved.data;
+            dispatchMotherScreen(resolved.screenId, data);
+          },
+          shouldClose: true,
+        };
+      }
 
       // UI Commands
       if (/ocultar\s+transcri[çc][ãa]o/i.test(lower)) {
@@ -252,7 +286,7 @@ export function useAssistantCommands(options?: { enableOrchestration?: boolean }
 
       return null;
     },
-    [router, updateUiSettings, enableOrchestration, summonAI, dismissAI, dismissAll, availableAIs]
+    [router, updateUiSettings, uiSettings.avatarMode, enableOrchestration, summonAI, dismissAI, dismissAll, availableAIs, city]
   );
 
   return { parseCommand };

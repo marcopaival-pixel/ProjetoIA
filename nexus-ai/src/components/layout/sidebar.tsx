@@ -40,6 +40,7 @@ type NavItem = {
 const navItems: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard:read" },
   { label: "Biblioteca de IAs", href: "/dashboard/child-ai-library", icon: Library, permission: "ai:create" },
+  { label: "Conectores", href: "/dashboard/connectors", icon: Database, permission: "dashboard:read" },
   { label: "Marketplace", href: "/dashboard/marketplace", icon: ShoppingBag, permission: "ai:create" },
   { label: "Chat", href: "/dashboard/chat", icon: MessageSquare, permission: "chat:use" },
   { label: "Conhecimento", href: "/dashboard/knowledge", icon: BookOpen, permission: "knowledge:read" },

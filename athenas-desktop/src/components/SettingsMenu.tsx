@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn";
 import { getPTBRVoices } from "../lib/voice";
+import { AVATAR_MODE_LABELS, type AvatarMode } from "../lib/avatar";
 
 type Props = {
   open: boolean;
@@ -9,6 +10,8 @@ type Props = {
   allowTextInput: boolean;
   voiceEnabled: boolean;
   isMother: boolean;
+  avatarMode?: AvatarMode;
+  onAvatarModeChange?: (mode: AvatarMode) => void;
   selectedVoice: string;
   onShowWrittenChange: (value: boolean) => void;
   onTextInputChange: (value: boolean) => void;
@@ -25,6 +28,8 @@ export function SettingsMenu({
   allowTextInput,
   voiceEnabled,
   isMother,
+  avatarMode = "orbital",
+  onAvatarModeChange,
   selectedVoice,
   onShowWrittenChange,
   onTextInputChange,
@@ -102,6 +107,31 @@ export function SettingsMenu({
              checked={voiceEnabled}
              onChange={onVoiceChange}
           />
+
+          {isMother && onAvatarModeChange && (
+            <div className="setting-row">
+              <div>
+                <span className="setting-label">Modo de avatar</span>
+                <span className="setting-hint">Orbital holográfico ou Athenas Humana</span>
+              </div>
+              <div className="setting-segment">
+                <button
+                  type="button"
+                  className={cn("setting-segment-btn", avatarMode === "orbital" && "active")}
+                  onClick={() => onAvatarModeChange("orbital")}
+                >
+                  {AVATAR_MODE_LABELS.orbital}
+                </button>
+                <button
+                  type="button"
+                  className={cn("setting-segment-btn", avatarMode === "human" && "active")}
+                  onClick={() => onAvatarModeChange("human")}
+                >
+                  {AVATAR_MODE_LABELS.human}
+                </button>
+              </div>
+            </div>
+          )}
 
           {voiceEnabled && voices.length > 0 && (
             <div className="setting-row voice-select-row">

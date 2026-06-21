@@ -43,16 +43,6 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      await tx.motherAI.create({
-        data: {
-          name: "Nexus AI",
-          description: "IA Mãe central",
-          model: "gpt-4o",
-          temperature: 0.7,
-          maxTokens: 4096,
-        },
-      });
-
       await tx.knowledgeBase.create({
         data: {
           organizationId: org.id,

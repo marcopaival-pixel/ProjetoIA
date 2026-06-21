@@ -8,6 +8,9 @@ export async function GET(req: NextRequest) {
     const ctx = await getOrgContext();
     if (!ctx) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+    const { getDbForOrganization } = await import("@/lib/db/tenant-db");
+    const tenantDb = await getDbForOrganization(ctx.organizationId);
+
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status");
     const childAIId = searchParams.get("childAIId");
@@ -15,7 +18,7 @@ export async function GET(req: NextRequest) {
     let childKnowledgeBaseId: string | null = null;
 
     if (childAIId) {
-      const childAI = await db.childAI.findFirst({
+      const childAI = await tenantDb.childAI.findFirst({
         where: { id: childAIId, organizationId: ctx.organizationId, deletedAt: null },
       });
       if (!childAI) {
@@ -27,7 +30,7 @@ export async function GET(req: NextRequest) {
 
     const orgKb = await ensureOrgKnowledgeBase(ctx.organizationId);
 
-    const knowledgeBases = await db.knowledgeBase.findMany({
+    const knowledgeBases = await tenantDb.knowledgeBase.findMany({
       where: {
         organizationId: ctx.organizationId,
         ...(childAIId ? { childAIId } : {}),
@@ -38,7 +41,7 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const documents = await db.document.findMany({
+    const documents = await tenantDb.document.findMany({
       where: {
         knowledgeBase: {
           organizationId: ctx.organizationId,

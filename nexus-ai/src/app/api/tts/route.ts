@@ -35,7 +35,8 @@ export async function POST(req: NextRequest) {
       });
       if (childAI?.voiceId) voiceToUse = childAI.voiceId;
     } else if (aiId === "mother") {
-      const motherAI = await db.motherAI.findFirst({ where: { isActive: true } });
+      const { nexusCoreClient } = await import("@/lib/nexus-core-client");
+      const motherAI = (await nexusCoreClient.getMotherAI()) as any;
       if (motherAI?.voiceId) voiceToUse = motherAI.voiceId;
     } else if (aiId && aiId !== "mother") {
       const childAI = await db.childAI.findFirst({

@@ -7,6 +7,7 @@ import { getMotherModulesForRole } from "@/lib/desktop/mother-modules";
 import { getModulesForRole } from "@/lib/desktop/modules";
 import { nexusCoreClient } from "@/lib/nexus-core-client";
 import { parseMotherAvatarConfig } from "@/lib/mother-ai-config";
+import { parseAvatarMode } from "@/lib/avatar";
 import { ROLE_LABELS } from "@/lib/permissions";
 
 function getBaseUrl(req: NextRequest): string {
@@ -80,6 +81,7 @@ export async function GET(req: NextRequest) {
             type: m?.avatarType ?? "SPHERE",
             primaryColor: (avatarConfig.primaryColor as string) ?? "#00f0ff",
             accentColor: (avatarConfig.accentColor as string) ?? "#6366f1",
+            mode: parseAvatarMode(avatarConfig.avatarMode),
           },
           voice: {
             enabled: true,

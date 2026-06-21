@@ -27,6 +27,7 @@ export async function GET() {
     }
 
     const db = getNexusCoreDb();
+    const { Logger } = await import("@/lib/observability/logger");
     
     // Fetch Mother AI
     const motherAI = await db.motherAI.findFirst();
@@ -37,6 +38,11 @@ export async function GET() {
       take: 100,
     });
 
+    // Count blocked prompt injections/exfiltrations
+    const blockedCount = await db.gatewayAuditLog.count({
+      where: { status: "BLOCKED" },
+    });
+
     return NextResponse.json({
       motherAI: motherAI ? {
         id: motherAI.id,
@@ -45,6 +51,8 @@ export async function GET() {
         avatarColor: motherAI.avatarColor || "#00f0ff",
       } : null,
       events,
+      metrics: Logger.getMetrics(),
+      blockedCount,
     });
   } catch (error) {
     console.error("[MONITORING_GET]", error);

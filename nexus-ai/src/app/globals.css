@@ -272,3 +272,234 @@
 html {
   scroll-behavior: smooth;
 }
+
+/* ── Athenas Human Avatar (shared visual layer) ── */
+.human-avatar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.human-avatar__halo {
+  position: absolute;
+  bottom: 8%;
+  width: 70%;
+  height: 12%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 240, 255, 0.45) 0%, transparent 70%);
+  filter: blur(8px);
+  animation: human-halo-pulse 3s ease-in-out infinite;
+}
+
+.human-avatar__platform {
+  position: absolute;
+  bottom: 6%;
+  width: 55%;
+  height: 8%;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 240, 255, 0.4);
+  box-shadow: 0 0 24px rgba(0, 240, 255, 0.25);
+}
+
+.human-avatar__portrait {
+  position: relative;
+  width: 72%;
+  height: 78%;
+  animation: human-breathe 4.5s ease-in-out infinite;
+}
+
+.human-avatar__head {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: human-head-sway 8s ease-in-out infinite;
+}
+
+.human-avatar__hair {
+  position: absolute;
+  top: 2%;
+  left: 12%;
+  right: 12%;
+  height: 38%;
+  border-radius: 50% 50% 40% 40%;
+  background: linear-gradient(180deg, #1a1520 0%, #2d2438 100%);
+}
+
+.human-avatar__face {
+  position: absolute;
+  top: 18%;
+  left: 18%;
+  right: 18%;
+  bottom: 22%;
+  border-radius: 45% 45% 50% 50%;
+  background: linear-gradient(165deg, #e8c4a8 0%, #c9956e 45%, #a87555 100%);
+  box-shadow: inset 0 -12px 24px rgba(0, 0, 0, 0.12), 0 8px 32px rgba(0, 0, 0, 0.35);
+}
+
+.human-avatar__brow {
+  position: absolute;
+  top: 22%;
+  width: 18%;
+  height: 3%;
+  border-radius: 50%;
+  background: #3d2f28;
+  transition: transform 0.3s ease;
+}
+
+.human-avatar__brow--left { left: 22%; }
+.human-avatar__brow--right { right: 22%; }
+
+.human-avatar__eyes {
+  position: absolute;
+  top: 32%;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 22%;
+}
+
+.human-avatar__eye {
+  width: 14%;
+  height: 8%;
+  border-radius: 50%;
+  background: #fff;
+  position: relative;
+  overflow: hidden;
+  animation: human-blink 5s ease-in-out infinite;
+}
+
+.human-avatar__pupil {
+  position: absolute;
+  top: 25%;
+  left: 30%;
+  width: 45%;
+  height: 55%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #5b8fd4 0%, #2c5282 100%);
+  transition: transform 0.25s ease;
+}
+
+.human-avatar__nose {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 8%;
+  height: 12%;
+  border-radius: 40%;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.human-avatar__mouth {
+  position: absolute;
+  bottom: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22%;
+  height: 6%;
+  border-radius: 0 0 50% 50%;
+  background: linear-gradient(180deg, #c47878 0%, #9e5050 100%);
+  transform-origin: center top;
+  transition: transform 0.06s ease;
+}
+
+.human-avatar__neck {
+  position: absolute;
+  bottom: 8%;
+  left: 38%;
+  right: 38%;
+  height: 14%;
+  background: linear-gradient(180deg, #c9956e 0%, #a87555 100%);
+  border-radius: 0 0 8px 8px;
+}
+
+.human-avatar__collar {
+  position: absolute;
+  bottom: 0;
+  left: 22%;
+  right: 22%;
+  height: 12%;
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(180deg, #1e2433 0%, #0f1219 100%);
+  border-top: 2px solid rgba(0, 240, 255, 0.3);
+}
+
+.human-avatar__waveform {
+  position: absolute;
+  bottom: -6%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+}
+
+.human-avatar__wave-bar {
+  width: 4px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #00f0ff, #6366f1);
+  animation: human-wave 0.8s ease-in-out infinite alternate;
+}
+
+.human-avatar__status,
+.human-avatar__processing {
+  position: absolute;
+  bottom: -14%;
+  font-size: 0.85rem;
+  color: #67e8f9;
+}
+
+.human-avatar__processing {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: rgba(0, 240, 255, 0.06);
+  border: 1px solid rgba(0, 240, 255, 0.15);
+}
+
+.human-avatar__spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(0, 240, 255, 0.2);
+  border-top-color: #00f0ff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.human-avatar--happy .human-avatar__mouth { border-radius: 0 0 60% 60%; height: 10%; }
+.human-avatar--thinking .human-avatar__pupil,
+.human-avatar--processing .human-avatar__pupil { transform: translate(30%, -20%); }
+.human-avatar--listening .human-avatar__pupil { transform: scale(1.15); }
+.human-avatar--listening .human-avatar__eye { animation: none; height: 10%; }
+.human-avatar--worried .human-avatar__brow--left { transform: rotate(-8deg) translateY(2px); }
+.human-avatar--worried .human-avatar__brow--right { transform: rotate(8deg) translateY(2px); }
+
+@keyframes human-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.015); }
+}
+
+@keyframes human-head-sway {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(1.2deg); }
+  75% { transform: rotate(-1.2deg); }
+}
+
+@keyframes human-blink {
+  0%, 42%, 44%, 100% { transform: scaleY(1); }
+  43% { transform: scaleY(0.08); }
+}
+
+@keyframes human-halo-pulse {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+@keyframes human-wave {
+  from { opacity: 0.5; }
+  to { opacity: 1; }
+}

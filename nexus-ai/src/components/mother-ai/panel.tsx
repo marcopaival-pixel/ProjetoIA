@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { MotherAIAvatarHero } from "@/components/mother-ai/avatar-hero";
 import { cn } from "@/lib/utils";
+import { AVATAR_MODE_LABELS, parseAvatarMode, toggleAvatarMode, type AvatarMode } from "@/lib/avatar";
 
 const models = [
   { id: "gpt-4o", name: "GPT-4o", provider: "OpenAI", context: "128K", cost: "$0.005/1K" },
@@ -52,6 +53,9 @@ export function MotherAIPanel({ initialData }: { initialData: any }) {
   const [systemPrompt, setSystemPrompt] = useState(initialData.systemPrompt);
   const [voiceId, setVoiceId] = useState(initialData.voiceId || "alloy");
   const [showWrittenResponse, setShowWrittenResponse] = useState(initialData.showWrittenResponse ?? true);
+  const [avatarMode, setAvatarMode] = useState<AvatarMode>(() =>
+    parseAvatarMode(initialData.avatarConfig?.avatarMode)
+  );
   const [isActive, setIsActive] = useState(initialData.isActive);
   const [activeTab, setActiveTab] = useState<"overview" | "config" | "agents" | "memory">("overview");
   const [memoryStats, setMemoryStats] = useState<{ total: number; byType: Record<string, number> } | null>(null);
@@ -119,7 +123,20 @@ export function MotherAIPanel({ initialData }: { initialData: any }) {
       const res = await fetch("/api/mother-ai", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, model: selectedModel, temperature, maxTokens, systemPrompt, voiceId, showWrittenResponse }),
+        body: JSON.stringify({
+          name,
+          model: selectedModel,
+          temperature,
+          maxTokens,
+          systemPrompt,
+          voiceId,
+          showWrittenResponse,
+          avatarConfig: {
+            ...(initialData.avatarConfig ?? {}),
+            showWrittenResponse,
+            avatarMode,
+          },
+        }),
       });
       if (res.ok) {
         toast.success("Configurações atualizadas com sucesso!");
@@ -146,6 +163,8 @@ export function MotherAIPanel({ initialData }: { initialData: any }) {
               isActive={isActive}
               showStatusDot
               premium
+              avatarMode={avatarMode}
+              onToggleAvatarMode={() => setAvatarMode(toggleAvatarMode(avatarMode))}
             />
             <div>
               <h2 className="text-3xl font-bold text-white">{name}</h2>
@@ -371,6 +390,30 @@ export function MotherAIPanel({ initialData }: { initialData: any }) {
               </select>
             </div>
 
+            <div>
+              <label className="text-gray-400 text-sm block mb-2">Modo de avatar padrão</label>
+              <div className="flex gap-2">
+                {(["orbital", "human"] as AvatarMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setAvatarMode(mode)}
+                    className={cn(
+                      "flex-1 px-3 py-2 rounded-lg text-xs border transition-colors",
+                      avatarMode === mode
+                        ? "border-cyan-500/50 bg-cyan-500/10 text-cyan-300"
+                        : "border-white/10 text-gray-400 hover:border-white/20"
+                    )}
+                  >
+                    {AVATAR_MODE_LABELS[mode]}
+                  </button>
+                ))}
+              </div>
+              <p className="text-gray-500 text-xs mt-2">
+                O usuário pode alternar a qualquer momento por voz ou botão na interface.
+              </p>
+            </div>
+
             <div className="flex items-center justify-between gap-4 p-4 bg-white/3 border border-white/5 rounded-xl">
               <div>
                 <label className="text-white text-sm font-medium block">Mostrar resposta escrita</label>
@@ -468,6 +511,12 @@ export function MotherAIPanel({ initialData }: { initialData: any }) {
             </span>
           </div>
           <div className="flex gap-2 mb-4">
+            <Link
+              href="/admin/nexus/mother-ai/screens"
+              className="text-xs bg-cyan-600/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 px-3 py-1.5 rounded-lg transition"
+            >
+              Biblioteca de Telas
+            </Link>
             <Link
               href="/admin/nexus/mother-ai/memory"
               className="text-xs bg-purple-600 hover:bg-purple-500 text-white px-3 py-1.5 rounded-lg transition"

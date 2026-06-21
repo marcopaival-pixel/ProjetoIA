@@ -53,8 +53,8 @@ model Organization {
   desktopDevices      DesktopDevice[]
   desktopActionLogs   DesktopActionLog[]
   tenantDatabase      TenantDatabase?
+  externalSystems     ExternalSystem[]
 
-  @@index([slug])
 }
 
 enum TenantDbIsolation {
@@ -416,10 +416,9 @@ model Memory {
   mergedInto   Memory?       @relation("MemoryMerge", fields: [mergedIntoId], references: [id])
   mergedFrom   Memory[]      @relation("MemoryMerge")
 
-  @@index([organizationId])
+  @@index([organizationId, category, createdAt])
   @@index([motherAIId])
   @@index([childAIId])
-  @@index([category])
   @@index([mergedIntoId])
 }
 
@@ -447,8 +446,7 @@ model Conversation {
   childAI      ChildAI?     @relation(fields: [childAIId], references: [id])
   messages     Message[]
 
-  @@index([organizationId])
-  @@index([childAIId])
+  @@index([organizationId, childAIId, createdAt])
 }
 
 model Message {
@@ -467,7 +465,7 @@ model Message {
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
-  @@index([conversationId])
+  @@index([conversationId, createdAt])
 }
 
 // ─────────────────────────────────────────────
@@ -578,8 +576,7 @@ model UsageLog {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
-  @@index([organizationId])
-  @@index([createdAt])
+  @@index([organizationId, type, createdAt])
 }
 
 model ApiKey {
@@ -1033,6 +1030,8 @@ model CorporateMemory {
   updatedAt      DateTime @updatedAt
 
   organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
 }
 
 model NexusPlaybookRun {
@@ -1047,6 +1046,8 @@ model NexusPlaybookRun {
   updatedAt      DateTime @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
 }
 
 // ─────────────────────────────────────────────
@@ -1352,5 +1353,23 @@ model MonitoringEvent {
   status            String    @default("PENDING") // PENDING, RESOLVED, RECOVERING
   createdAt         DateTime  @default(now())
   resolvedAt        DateTime?
+}
+
+model ExternalSystem {
+  id             String    @id @default(cuid())
+  organizationId String
+  name           String
+  connectionType String    // "LOCAL_DIR"
+  connectionPath String    @db.Text
+  status         String    @default("ACTIVE") // ACTIVE, INACTIVE, AUDITING, FAILED
+  lastAuditAt    DateTime?
+  lastAuditScore Int?
+  lastAuditReport Json?     // JSON contendo críticas, vulnerabilidades e plano de ação
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
 }
 

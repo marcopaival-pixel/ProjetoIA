@@ -202,7 +202,8 @@ export async function processGatewayRequest(input: GatewayRequestInput): Promise
     return blocked(auditLog.id, "Origem não autorizada para esta operação.");
   }
 
-  const shieldResult = analyzePayloadShield(input.payload);
+  const { analyzePayloadShieldAsync } = await import("./shield");
+  const shieldResult = await analyzePayloadShieldAsync(input.payload);
   if (!shieldResult.allowed) {
     const auditLog = await writeAuditLog({
       organizationId: input.organizationId,

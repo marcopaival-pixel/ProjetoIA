@@ -9,6 +9,32 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 
 static FORCE_EXIT: AtomicBool = AtomicBool::new(false);
 
+#[tauri::command]
+fn execute_local_command(program: String, args: Vec<String>) -> Result<String, String> {
+    let allowed_programs = vec![
+        "excel", "excel.exe",
+        "calc", "calc.exe",
+        "notepad", "notepad.exe",
+        "winword", "winword.exe",
+    ];
+
+    let prog_lower = program.to_lowercase();
+    if !allowed_programs.iter().any(|&p| prog_lower == p) {
+        return Err("Programa não está na whitelist de segurança.".to_string());
+    }
+
+    use std::process::Command;
+    let mut cmd = Command::new(&program);
+    for arg in args {
+        cmd.arg(arg);
+    }
+
+    match cmd.spawn() {
+        Ok(_) => Ok(format!("Programa {} iniciado com sucesso.", program)),
+        Err(e) => Err(format!("Erro ao iniciar programa: {}", e)),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -19,6 +45,7 @@ pub fn run() {
             Some(vec!["--minimized"]),
         ))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![execute_local_command])
         .setup(|app| {
             let open_item = MenuItem::with_id(app, "open", "Abrir assistente", true, None::<&str>)?;
             let nexus_item = MenuItem::with_id(app, "nexus", "Modo Nexus", true, None::<&str>)?;

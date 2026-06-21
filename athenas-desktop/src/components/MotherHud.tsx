@@ -1,7 +1,9 @@
 import { useEffect, useState, useRef } from "react";
 import { cn } from "../lib/cn";
 import type { AvatarState } from "../lib/voice";
-
+import type { AvatarMode } from "../lib/avatar";
+import { WidgetContainer } from "./widgets/WidgetContainer";
+import { AvatarManager } from "./avatar/AvatarManager";
 type SystemHealth = {
   status: string;
   color: "green" | "blue" | "yellow" | "orange" | "red" | "purple" | "black-red";
@@ -46,13 +48,20 @@ type Props = {
   showDashboard?: boolean;
   onSetShowDashboard?: (show: boolean) => void;
 
+  // Widget properties
+  activeWidget?: string | null;
+  widgetData?: any;
+  onCloseWidget?: () => void;
+
   // Mother health check properties
   systemHealth?: SystemHealth;
   isCorrecting?: boolean;
   onTriggerCorrection?: () => void;
   onSimulateStatus?: (status: string) => void;
-};
 
+  avatarMode?: AvatarMode;
+  onToggleAvatarMode?: () => void;
+};
 type LogStep = {
   label: string;
   status: "pending" | "active" | "completed";
@@ -147,12 +156,16 @@ export function MotherHud({
   onSetGeneratingCreative,
   showDashboard = true,
   onSetShowDashboard,
+  activeWidget,
+  widgetData,
+  onCloseWidget,
   systemHealth,
   isCorrecting,
   onTriggerCorrection,
   onSimulateStatus,
-}: Props) {
-  const { lead, rest } = promptParts(prompt);
+  avatarMode = "orbital",
+  onToggleAvatarMode,
+}: Props) {  const { lead, rest } = promptParts(prompt);
   const [micVolume, setMicVolume] = useState(0);
   const [voiceVolume, setVoiceVolume] = useState(0);
   const [reasoningSteps, setReasoningSteps] = useState<LogStep[]>([]);
@@ -336,7 +349,7 @@ export function MotherHud({
   const activeGlowScale = 1 + currentVolume * 0.4;
 
   return (
-    <div className={cn("hud-screen", currentEnvironment && `env-${currentEnvironment}`)}>
+    <div className={cn("hud-screen", currentEnvironment && `env-${currentEnvironment}`, activeWidget && "has-active-widget")}>
       {isGeneratingCreative && (
         <div className="creative-generating-overlay">
           <div className="creative-generating-box">
@@ -366,8 +379,9 @@ export function MotherHud({
         </div>
       )}
       <div className="hud-main-layout">
-        <div className="hud-chat-column">
-          <div className="hud-toolbar">
+        {!activeWidget && (
+          <div className="hud-chat-column">
+            <div className="hud-toolbar">
             <button type="button" className="hud-icon-btn" onClick={onOpenSettings} aria-label="Configurações">
               ⚙
             </button>
@@ -381,71 +395,19 @@ export function MotherHud({
             className="hud-stage"
             onClick={onActivate}
             aria-label="Ativar microfone"
-            style={{ transform: `scale(${activeScale})`, transition: "transform 0.08s ease" }}
           >
-            <div className={cn("hud-rings", state, emotion, listening && "listening")}>
-              <div className="hud-holo-grid">
-                <div className="hud-scan-line" />
-              </div>
-
-              <div className="hud-ring hud-ring-outer-dashed" />
-              <div className="hud-ring hud-ring-outer-blocks" />
-              <div className="hud-ring hud-ring-mid-dashed" />
-              <div className="hud-ring hud-ring-mid-solid" />
-              <div
-                className="hud-ring hud-ring-inner-glow"
-                style={{ transform: `scale(${activeGlowScale})`, transition: "transform 0.08s ease" }}
-              />
-
-              {listening && (
-                <div className="hud-particles-container">
-                  {[...Array(12)].map((_, i) => (
-                    <span
-                      key={i}
-                      className="hud-particle"
-                      style={{
-                        left: `${20 + Math.random() * 60}%`,
-                        bottom: "-10px",
-                        "--x-offset": `${-30 + Math.random() * 60}px`,
-                        "--drift": `${-20 + Math.random() * 40}px`,
-                        animationDelay: `${Math.random() * 1.5}s`,
-                        animationDuration: `${1.2 + Math.random() * 1}s`,
-                      } as React.CSSProperties}
-                    />
-                  ))}
-                </div>
-              )}
-
-              {currentVolume > 0 && (
-                <div className="hud-soundwaves">
-                  {[...Array(7)].map((_, i) => {
-                    const distanceToCenter = Math.abs(i - 3); // 3 is middle index
-                    const heightMult = (4 - distanceToCenter) * 12;
-                    const waveHeight = 8 + currentVolume * heightMult;
-                    return (
-                      <span
-                        key={i}
-                        className="hud-wave-bar"
-                        style={{
-                          height: `${waveHeight}px`,
-                          "--wave-color": emotion === "error" ? "#f87171" : emotion === "success" ? "#34d399" : "#00f0ff",
-                        } as React.CSSProperties}
-                      />
-                    );
-                  })}
-                </div>
-              )}
-
-              <div className="hud-core">
-                <span className="hud-core-dot hud-core-dot-1" />
-                <span className="hud-core-dot hud-core-dot-2" />
-                <span className="hud-core-dot hud-core-dot-3" />
-                <span className="hud-core-dot hud-core-dot-4" />
-                <span className="hud-core-dot hud-core-dot-5" />
-              </div>
-            </div>
+            <AvatarManager
+              mode={avatarMode}
+              state={state}
+              emotion={emotion}
+              listening={listening}
+              voiceVolume={voiceVolume}
+              micVolume={micVolume}
+              activeScale={activeScale}
+              activeGlowScale={activeGlowScale}
+              onToggleMode={onToggleAvatarMode}
+            />
           </button>
-
           <div className="hud-copy">
             <p className="hud-prompt">
               {lead ? (
@@ -518,24 +480,36 @@ export function MotherHud({
             )}
           </div>
         </div>
+        )}
 
-        {/* Jarvis Dashboard no lado direito */}
+        {/* Jarvis Dashboard no lado direito (ou tela cheia) */}
         {showDashboard && (
-          <div className="hud-dashboard-column">
-            <div className="jarvis-dashboard">
+          <div
+            className={cn("hud-dashboard-column", activeWidget && "hud-dashboard-column--widget")}
+            style={activeWidget ? { width: "100%", maxWidth: "none", flex: 1, paddingLeft: "30px" } : undefined}
+          >
+            <div className={cn("jarvis-dashboard", activeWidget && "jarvis-dashboard--widget")} style={activeWidget ? { width: "100%", maxWidth: "none", minHeight: "80vh" } : undefined}>
               <div className="jarvis-dashboard-header">
-                <h4 className="jarvis-greeting">{getGreeting()}</h4>
+                <h4 className="jarvis-greeting">{activeWidget ? "Central de Widgets" : getGreeting()}</h4>
                 <button
                   type="button"
                   className="jarvis-close-btn"
-                  onClick={() => onSetShowDashboard && onSetShowDashboard(false)}
-                  title="Fechar Dashboard"
+                  onClick={() => {
+                    if (activeWidget && onCloseWidget) {
+                      onCloseWidget();
+                    } else if (onSetShowDashboard) {
+                      onSetShowDashboard(false);
+                    }
+                  }}
+                  title={activeWidget ? "Fechar Widget" : "Fechar Dashboard"}
                 >
                   ×
                 </button>
               </div>
 
-              {systemHealth && (
+              {activeWidget ? (
+                <WidgetContainer widgetId={activeWidget} data={widgetData} />
+              ) : systemHealth ? (
                 <>
                   <div className="jarvis-grid">
                     <div className="jarvis-card">
@@ -665,7 +639,7 @@ export function MotherHud({
                     </div>
                   )}
                 </>
-              )}
+              ) : null}
             </div>
           </div>
         )}

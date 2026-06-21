@@ -13,7 +13,8 @@ export class OperationalAgent implements Agent {
 
     console.log(`[OPERATIONAL_AGENT] Processando evento proativo: ${eventType}`);
 
-    const motherAI = await prisma.motherAI.findFirst({ where: { isActive: true } });
+    const { nexusCoreClient } = await import("@/lib/nexus-core-client");
+    const motherAI = (await nexusCoreClient.getMotherAI()) as any;
 
     const prompt = `
 Você é o Agente Operacional Proativo da Nexus IA.

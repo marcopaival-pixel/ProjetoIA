@@ -5,6 +5,7 @@ import { getPlanLimits } from "@/lib/plans/limits";
 import { db } from "@/lib/db";
 import { nexusCoreClient } from "@/lib/nexus-core-client";
 import type { GatewayOperationId } from "@/lib/security/nexus-gateway";
+import { checkRateLimit } from "@/lib/security/rate-limiter";
 
 /**
  * Ponto de entrada único: IA Filha → Gateway Nexus → Nexus Core Service.
@@ -36,12 +37,36 @@ export async function POST(req: NextRequest) {
     const childAIId = body.childAIId as string | undefined;
     const payload = body.payload as Record<string, unknown> | undefined;
 
+    const limits = getPlanLimits(organization.plan);
+
+    // Verificação de Rate Limit
+    const rateLimit = checkRateLimit(ctx.organizationId, limits.requestsPerMinuteLimit);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: "Limite de requisições excedido. Tente novamente mais tarde." },
+        {
+          status: 429,
+          headers: {
+            "X-RateLimit-Limit": String(limits.requestsPerMinuteLimit),
+            "X-RateLimit-Remaining": String(rateLimit.remaining),
+            "X-RateLimit-Reset": String(rateLimit.resetTime),
+          },
+        }
+      );
+    }
+
     if (operation !== "QUERY_STATUS") {
-      const limits = getPlanLimits(organization.plan);
       if (!limits.canRequestNexus) {
         return NextResponse.json(
           { error: "Seu plano não permite solicitações à Nexus. Faça upgrade." },
-          { status: 403 }
+          {
+            status: 403,
+            headers: {
+              "X-RateLimit-Limit": String(limits.requestsPerMinuteLimit),
+              "X-RateLimit-Remaining": String(rateLimit.remaining),
+              "X-RateLimit-Reset": String(rateLimit.resetTime),
+            },
+          }
         );
       }
     }
@@ -59,16 +84,27 @@ export async function POST(req: NextRequest) {
     if (!result.allowed) {
       return NextResponse.json(
         { error: result.reason, auditLogId: result.auditLogId },
-        { status: 403 }
+        {
+          status: 403,
+          headers: {
+            "X-RateLimit-Limit": String(limits.requestsPerMinuteLimit),
+            "X-RateLimit-Remaining": String(rateLimit.remaining),
+            "X-RateLimit-Reset": String(rateLimit.resetTime),
+          },
+        }
       );
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       status: result.status,
       auditLogId: result.auditLogId,
       nexusRequestId: result.nexusRequestId,
       data: result.data,
     });
+    response.headers.set("X-RateLimit-Limit", String(limits.requestsPerMinuteLimit));
+    response.headers.set("X-RateLimit-Remaining", String(rateLimit.remaining));
+    response.headers.set("X-RateLimit-Reset", String(rateLimit.resetTime));
+    return response;
   } catch (error) {
     console.error("[NEXUS_GATEWAY]", error);
     return NextResponse.json({ error: "Erro no Gateway Nexus." }, { status: 500 });

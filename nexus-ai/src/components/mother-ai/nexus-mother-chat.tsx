@@ -8,6 +8,11 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useWeather } from "@/contexts/weather-context";
+import { WidgetContainer } from "@/components/widgets/WidgetContainer";
+import {
+  resolveMotherScreenFromText,
+  parseWeatherWidgetData,
+} from "@/lib/mother-screens/commands";
 
 type ChatMessage = {
   id: string;
@@ -45,6 +50,8 @@ export function NexusMotherChat({
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [activeWidget, setActiveWidget] = useState<string | null>(null);
+  const [widgetData, setWidgetData] = useState<any>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { weather, city } = useWeather();
 
@@ -68,6 +75,44 @@ export function NexusMotherChat({
     setMessages(history);
     setInputValue("");
     setIsLoading(true);
+
+    const resolved = resolveMotherScreenFromText(text);
+    if (resolved) {
+      const data =
+        resolved.screenId === "weather"
+          ? parseWeatherWidgetData(text, city || "São Paulo, SP")
+          : resolved.data;
+      setActiveWidget(resolved.screenId);
+      setWidgetData(data);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now().toString(),
+          role: "assistant",
+          content: `Aqui está o painel de ${resolved.screen.name} na sua tela.`,
+          timestamp: new Date(),
+        },
+      ]);
+      setIsLoading(false);
+      return;
+    }
+
+    if (/fechar painel|fechar clima|fechar widget|fechar janela|tirar clima|esconder/i.test(text)) {
+      setActiveWidget(null);
+      setTimeout(() => {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: Date.now().toString(),
+            role: "assistant",
+            content: "Painel fechado com sucesso.",
+            timestamp: new Date()
+          }
+        ]);
+        setIsLoading(false);
+      }, 300);
+      return;
+    }
 
     try {
       const response = await fetch("/api/chat", {
@@ -136,8 +181,10 @@ export function NexusMotherChat({
 
   return (
     <div className={cn("flex flex-col flex-1 min-h-0", className)}>
-      <ScrollArea className="flex-1 p-4 md:p-6" ref={scrollRef}>
-        {messages.length === 0 ? (
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        {!activeWidget && (
+          <ScrollArea className="flex-1 p-4 md:p-6" ref={scrollRef}>
+            {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center pt-20">
             <div className="h-20 w-20 rounded-full bg-indigo-500/10 flex items-center justify-center mb-6 border border-indigo-500/20 shadow-[0_0_30px_rgba(79,70,229,0.2)]">
               <BrainCircuit className="h-10 w-10 text-indigo-400" />
@@ -214,10 +261,24 @@ export function NexusMotherChat({
             )}
           </div>
         )}
-      </ScrollArea>
+        </ScrollArea>
+        )}
+        {activeWidget && (
+          <div className="flex-1 min-h-0 bg-[#0A0F1C] overflow-y-auto">
+            <WidgetContainer
+              widgetId={activeWidget}
+              data={widgetData}
+              onClose={() => setActiveWidget(null)}
+              fullScreen={true}
+            />
+          </div>
+        )}
+      </div>
 
       <div className="p-4 bg-slate-950/80 backdrop-blur-md border-t border-slate-800/50">
-        <div className="max-w-4xl mx-auto relative">
+        <div className="max-w-4xl mx-auto relative flex flex-col gap-4">
+          
+
           <Input
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}

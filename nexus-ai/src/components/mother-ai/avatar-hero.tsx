@@ -1,6 +1,8 @@
 "use client";
 
-import { HUDAvatar, type HUDState } from "@/components/avatar/hud-avatar";
+import { AvatarManager } from "@/components/avatar/avatar-manager";
+import type { AvatarMode } from "@/lib/avatar";
+import type { HUDState } from "@/components/avatar/hud-avatar";
 import { cn } from "@/lib/utils";
 
 interface MotherAIAvatarHeroProps {
@@ -11,6 +13,8 @@ interface MotherAIAvatarHeroProps {
   showStatusDot?: boolean;
   premium?: boolean;
   className?: string;
+  avatarMode?: AvatarMode;
+  onToggleAvatarMode?: () => void;
 }
 
 export function MotherAIAvatarHero({
@@ -21,6 +25,8 @@ export function MotherAIAvatarHero({
   showStatusDot = false,
   premium,
   className,
+  avatarMode = "orbital",
+  onToggleAvatarMode,
 }: MotherAIAvatarHeroProps) {
   const avatarState: HUDState = state ?? (isActive ? "idle" : "interrupted");
   const usePremium =
@@ -35,12 +41,14 @@ export function MotherAIAvatarHero({
         filter: `drop-shadow(0 0 32px ${primaryColor}44) drop-shadow(0 0 80px ${primaryColor}18)`,
       }}
     >
-      <HUDAvatar
+      <AvatarManager
+        mode={avatarMode}
         state={avatarState}
         primaryColor={primaryColor}
         size={size}
-        showLabel={false}
         premium={usePremium}
+        onToggleMode={onToggleAvatarMode}
+        showToggle={!!onToggleAvatarMode}
       />
       {showStatusDot && (
         <div

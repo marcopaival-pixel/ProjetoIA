@@ -6,6 +6,8 @@ import {
   resolveModuleFromText,
   type DesktopModule,
 } from "@/lib/desktop/modules";
+import { resolveMotherScreenFromText, parseWeatherWidgetData } from "@/lib/mother-screens/commands";
+import { resolveAvatarCommandFromText, type AvatarMode } from "@/lib/avatar";
 
 export type DesktopActionResult =
   | { type: "message"; text: string }
@@ -14,7 +16,9 @@ export type DesktopActionResult =
   | { type: "open_nexus"; url: string }
   | { type: "confirm"; text: string; pendingAction: Record<string, unknown> }
   | { type: "change_environment"; environmentId: string; reply: string; prompt?: string }
-  | { type: "toggle_dashboard"; visible: boolean; reply: string };
+  | { type: "toggle_dashboard"; visible: boolean; reply: string }
+  | { type: "show_widget"; widgetId: string; data?: Record<string, unknown>; reply: string }
+  | { type: "switch_avatar"; mode: AvatarMode; reply: string };
 
 export type ExecuteCommandInput = {
   message: string;
@@ -27,12 +31,22 @@ export type ExecuteCommandInput = {
   confirmed?: boolean;
   modules?: DesktopModule[];
   nexusPath?: string;
+  avatarMode?: AvatarMode;
 };
 
 export async function parseDesktopCommand(input: ExecuteCommandInput): Promise<DesktopActionResult> {
   const text = input.message.trim();
   const lower = text.toLowerCase();
   const nexusPath = input.nexusPath ?? "/dashboard";
+
+  const avatarCmd = resolveAvatarCommandFromText(text, input.avatarMode ?? "orbital");
+  if (avatarCmd.matched) {
+    return {
+      type: "switch_avatar",
+      mode: avatarCmd.mode,
+      reply: avatarCmd.reply,
+    };
+  }
 
   if (/abrir dashboard|mostrar dashboard|abrir painel|mostrar painel/i.test(lower)) {
     return {
@@ -106,6 +120,20 @@ export async function parseDesktopCommand(input: ExecuteCommandInput): Promise<D
       type: "change_environment",
       environmentId: "chuvoso",
       reply: "Ativando o ambiente Chuvoso. Iluminação reduzida com som de chuva simulado.",
+    };
+  }
+
+  const resolvedScreen = resolveMotherScreenFromText(text);
+  if (resolvedScreen) {
+    const data =
+      resolvedScreen.screenId === "weather"
+        ? parseWeatherWidgetData(text)
+        : resolvedScreen.data;
+    return {
+      type: "show_widget",
+      widgetId: resolvedScreen.screenId,
+      data,
+      reply: `Carregando o painel de ${resolvedScreen.screen.name} na tela...`,
     };
   }
 

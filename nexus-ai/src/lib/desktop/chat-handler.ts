@@ -7,6 +7,7 @@ import { triggerAutomations } from "@/lib/automations/executor";
 import type { DesktopContext } from "@/lib/desktop/context";
 import { getEligibleChildAIById } from "@/lib/desktop/child-ai-access";
 import { parseDesktopCommand } from "@/lib/desktop/commands";
+import { resolveMotherScreenFromText, parseWeatherWidgetData } from "@/lib/mother-screens/commands";
 
 export type DesktopChatInput = {
   message: string;
@@ -32,6 +33,18 @@ export async function handleDesktopChat(
   const lastUserMessage = input.message.trim();
   if (!lastUserMessage) {
     return { reply: "Como posso ajudar?", actions: [] };
+  }
+
+  const resolvedScreen = resolveMotherScreenFromText(lastUserMessage);
+  if (resolvedScreen) {
+    const data =
+      resolvedScreen.screenId === "weather"
+        ? parseWeatherWidgetData(lastUserMessage)
+        : resolvedScreen.data;
+    return {
+      reply: `Carregando o painel de ${resolvedScreen.screen.name} na tela...`,
+      actions: [{ type: "show_widget", widgetId: resolvedScreen.screenId, data }],
+    };
   }
 
   const command = await parseDesktopCommand({
@@ -65,6 +78,10 @@ export async function handleDesktopChat(
       reply: `Abrindo ${label}.`,
       actions,
     };
+  }
+  if (command.type === "show_widget") {
+    actions.push(command);
+    return { reply: command.reply, actions };
   }
 
   const shield = shieldUserMessage(lastUserMessage);

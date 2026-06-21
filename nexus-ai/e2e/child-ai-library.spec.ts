@@ -13,7 +13,7 @@ test.describe("Biblioteca de IAs Filhas", () => {
     await expect(page).toHaveURL(/\/dashboard\/child-ai-library\/create\/academy/);
 
     for (let i = 0; i < 6; i++) {
-      await page.getByRole("button", { name: "Próximo" }).click();
+      await page.getByRole("button", { name: "Próximo", exact: true }).click();
     }
 
     await page.getByTestId("generate-child-ai").click();
@@ -34,12 +34,12 @@ test.describe("Biblioteca de IAs Filhas", () => {
     const nameInput = page.locator('input[type="text"]').first();
     await nameInput.fill("Academy AI");
 
-    await page.getByRole("button", { name: "Próximo" }).click();
-    await page.getByRole("button", { name: "Próximo" }).click();
-    await page.getByRole("button", { name: "Próximo" }).click();
-    await page.getByRole("button", { name: "Próximo" }).click();
-    await page.getByRole("button", { name: "Próximo" }).click();
-    await page.getByRole("button", { name: "Próximo" }).click();
+    await page.getByRole("button", { name: "Próximo", exact: true }).click();
+    await page.getByRole("button", { name: "Próximo", exact: true }).click();
+    await page.getByRole("button", { name: "Próximo", exact: true }).click();
+    await page.getByRole("button", { name: "Próximo", exact: true }).click();
+    await page.getByRole("button", { name: "Próximo", exact: true }).click();
+    await page.getByRole("button", { name: "Próximo", exact: true }).click();
 
     await page.getByTestId("generate-child-ai").click();
 

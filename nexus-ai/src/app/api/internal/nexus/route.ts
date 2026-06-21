@@ -30,11 +30,14 @@ export async function POST(req: Request) {
 
     // Process the task using Nexus / Agent
     const nexus = await NexusOrchestrator.getGlobalNexus();
+    if (!nexus) {
+      return NextResponse.json({ error: "Nexus core not initialized" }, { status: 500 });
+    }
 
     let assignedAgent = null;
     if (agentType) {
       assignedAgent = await db.specializedAgent.findFirst({
-        where: { motherAIId: nexus.id, type: agentType, isActive: true },
+        where: { motherAIId: (nexus as any).id, type: agentType as any, isActive: true },
       });
     }
 

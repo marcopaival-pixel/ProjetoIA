@@ -7,6 +7,7 @@ export interface PlanLimits {
   canAutoCreateAgents: boolean;
   hasAdvancedIntegrations: boolean;
   hasAutonomousFlows: boolean;
+  requestsPerMinuteLimit: number;
 }
 
 export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
@@ -17,6 +18,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     canAutoCreateAgents: false,
     hasAdvancedIntegrations: false,
     hasAutonomousFlows: false,
+    requestsPerMinuteLimit: 15,
   },
   [Plan.PROFESSIONAL]: {
     maxChildAIs: 5,
@@ -25,6 +27,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     canAutoCreateAgents: true,
     hasAdvancedIntegrations: false,
     hasAutonomousFlows: false,
+    requestsPerMinuteLimit: 60,
   },
   [Plan.ENTERPRISE]: {
     maxChildAIs: 999999, // Unlimited
@@ -33,6 +36,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     canAutoCreateAgents: true,
     hasAdvancedIntegrations: true,
     hasAutonomousFlows: true,
+    requestsPerMinuteLimit: 300,
   },
   [Plan.UNLIMITED]: {
     maxChildAIs: 999999,
@@ -41,6 +45,7 @@ export const PLAN_LIMITS: Record<Plan, PlanLimits> = {
     canAutoCreateAgents: true,
     hasAdvancedIntegrations: true,
     hasAutonomousFlows: true,
+    requestsPerMinuteLimit: 999999,
   },
 };
 

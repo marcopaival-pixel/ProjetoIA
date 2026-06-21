@@ -1,10 +1,18 @@
 "use client";
 
 import { useVoiceSettings } from "@/contexts/voice-settings-context";
+import { useUiSettings } from "@/contexts/ui-settings-context";
+import { AVATAR_MODE_LABELS, type AvatarMode } from "@/lib/avatar";
+import { cn } from "@/lib/utils";
 import { Mic, Volume2, X } from "lucide-react";
 
-export function VoiceSettingsModal() {
+type VoiceSettingsModalProps = {
+  showAvatarMode?: boolean;
+};
+
+export function VoiceSettingsModal({ showAvatarMode = false }: VoiceSettingsModalProps) {
   const { settings, updateSettings, isSettingsModalOpen, setSettingsModalOpen } = useVoiceSettings();
+  const { uiSettings, updateUiSettings } = useUiSettings();
 
   if (!isSettingsModalOpen) return null;
 
@@ -14,8 +22,8 @@ export function VoiceSettingsModal() {
         className="absolute inset-0 bg-black/60 backdrop-blur-sm" 
         onClick={() => setSettingsModalOpen(false)}
       />
-      <div className="relative bg-[#0f0f16] border border-white/10 rounded-2xl w-full max-w-[425px] overflow-hidden text-white shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-        <div className="p-6 border-b border-white/10 flex items-center justify-between">
+      <div className="relative bg-[#0f0f16] border border-white/10 rounded-2xl w-full max-w-[425px] max-h-[min(90vh,720px)] flex flex-col overflow-hidden text-white shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+        <div className="shrink-0 p-6 border-b border-white/10 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-xl font-semibold">
             <Mic className="w-5 h-5 text-indigo-400" />
             Configurações de Voz
@@ -28,7 +36,7 @@ export function VoiceSettingsModal() {
           </button>
         </div>
 
-        <div className="p-6 grid gap-6">
+        <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-6 grid gap-6">
           {/* Wake Word Enable */}
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
@@ -133,6 +141,32 @@ export function VoiceSettingsModal() {
               <option value="shimmer">Shimmer (Claro)</option>
             </select>
           </div>
+
+          {showAvatarMode && (
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Modo de avatar (IA Mãe)</label>
+              <div className="flex gap-2">
+                {(["orbital", "human"] as AvatarMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => updateUiSettings({ avatarMode: mode })}
+                    className={cn(
+                      "flex-1 px-3 py-2 rounded-lg text-xs border transition-colors",
+                      uiSettings.avatarMode === mode
+                        ? "border-cyan-500/50 bg-cyan-500/10 text-cyan-300"
+                        : "border-white/10 text-gray-400 hover:border-white/20"
+                    )}
+                  >
+                    {AVATAR_MODE_LABELS[mode]}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-gray-500">
+                Alterne também por voz: &quot;Athenas, trocar avatar&quot; ou pelo botão no assistente.
+              </p>
+            </div>
+          )}
 
           <div className="my-4 border-t border-white/10" />
 

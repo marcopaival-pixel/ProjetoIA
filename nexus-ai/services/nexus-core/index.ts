@@ -23,6 +23,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   const method = req.method ?? "GET";
 
   if (pathname === "/v1/health" && method === "GET") {
+    const { Logger } = await import("../../src/lib/observability/logger");
     const { nodeId } = getNexusCoreConfig();
     sendJson(res, 200, {
       status: "ok",
@@ -30,6 +31,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
       nodeId,
       phase: 4,
       dbIsolated: isNexusCoreDbIsolated(),
+      metrics: Logger.getMetrics(),
       timestamp: new Date().toISOString(),
     });
     return;

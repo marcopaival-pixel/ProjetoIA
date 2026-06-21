@@ -23,7 +23,8 @@ export async function buildMotherAIContext(
   basePrompt: string,
   userId?: string
 ): Promise<string> {
-  const motherAI = await db.motherAI.findUnique({ where: { id: motherAIId } });
+  const { nexusCoreClient } = await import("@/lib/nexus-core-client");
+  const motherAI = (await nexusCoreClient.getMotherAI()) as any;
   let prompt = motherAI?.systemPrompt || basePrompt || "Você é a Athenas IA Mãe do ecossistema.";
 
   // Força a identidade de forma incondicional no topo do prompt

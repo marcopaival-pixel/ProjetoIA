@@ -1,0 +1,242 @@
+# AUDITORIA COMPLETA DE PRODUÇÃO - NEXUS
+
+Realize uma auditoria técnica completa do sistema Nexus como se ele fosse entrar em produção para milhares de clientes.
+
+Objetivo:
+Identificar falhas, riscos, vulnerabilidades, gargalos, inconsistências arquiteturais, problemas de segurança, escalabilidade, desempenho, UX, banco de dados e integrações.
+
+## Escopo da Auditoria
+
+### 1. Arquitetura Geral
+
+Verificar:
+
+* Organização do projeto.
+* Separação entre Frontend, Backend e Infraestrutura.
+* Acoplamento excessivo.
+* Dependências circulares.
+* Código duplicado.
+* Componentes obsoletos.
+* Padrões arquiteturais utilizados.
+* Escalabilidade horizontal.
+* Escalabilidade vertical.
+
+Classificar:
+
+* OK
+* Atenção
+* Crítico
+
+---
+
+### 2. Segurança
+
+Verificar:
+
+* Autenticação.
+* Autorização.
+* RBAC.
+* Multi-tenant.
+* Isolamento de dados entre clientes.
+* SQL Injection.
+* XSS.
+* CSRF.
+* SSRF.
+* Insecure Direct Object Reference.
+* Exposição de APIs.
+* Secrets hardcoded.
+* Chaves de API expostas.
+* Variáveis de ambiente.
+* Logs sensíveis.
+* Criptografia.
+* Rate limiting.
+* Proteção contra brute force.
+* MFA.
+* Sessões.
+* Tokens JWT.
+* Refresh Tokens.
+
+Gerar relatório de vulnerabilidades.
+
+---
+
+### 3. Banco de Dados
+
+Verificar:
+
+* Estrutura das tabelas.
+* Índices.
+* Foreign Keys.
+* Integridade referencial.
+* Performance de consultas.
+* Queries N+1.
+* Migrações.
+* Escalabilidade.
+* Backup.
+* Restore.
+* Disaster Recovery.
+
+Informar gargalos encontrados.
+
+---
+
+### 4. SaaS Multi-Tenant
+
+Verificar:
+
+* Isolamento entre tenants.
+* Vazamento de dados.
+* Controle de permissões.
+* Impersonation.
+* Billing.
+* Assinaturas.
+* Controle de planos.
+* Limites por plano.
+
+Validar se um cliente pode acessar dados de outro cliente.
+
+---
+
+### 5. IA Mãe (Athenas)
+
+Verificar:
+
+* Isolamento da IA Mãe.
+* Segurança das APIs.
+* Controle de acesso.
+* Comunicação com IAs Filhas.
+* Vazamento de contexto.
+* Logs.
+* Auditoria.
+* Treinamento.
+* Permissões administrativas.
+
+Informar se existe qualquer possibilidade de um cliente acessar recursos da IA Mãe.
+
+---
+
+### 6. IAs Filhas
+
+Verificar:
+
+* Isolamento de memória.
+* Isolamento de contexto.
+* Separação de conhecimento.
+* Compartilhamento indevido de dados.
+* Escalabilidade.
+
+---
+
+### 7. Performance
+
+Executar análise de:
+
+* Tempo de resposta.
+* Consumo de memória.
+* Consumo de CPU.
+* Gargalos.
+* Consultas lentas.
+* Componentes pesados.
+* Renderização.
+
+Listar otimizações recomendadas.
+
+---
+
+### 8. Frontend
+
+Verificar:
+
+* Erros de navegação.
+* Rotas protegidas.
+* Componentes quebrados.
+* Responsividade.
+* UX.
+* Acessibilidade.
+* Carregamento.
+
+---
+
+### 9. Backend
+
+Verificar:
+
+* Serviços.
+* APIs.
+* Middlewares.
+* Tratamento de exceções.
+* Logs.
+* Observabilidade.
+* Resiliência.
+
+---
+
+### 10. Produção
+
+Avaliar se o sistema está pronto para:
+
+* 100 usuários simultâneos
+* 1.000 usuários simultâneos
+* 10.000 usuários simultâneos
+
+Informar riscos.
+
+---
+
+### 11. DevOps
+
+Verificar:
+
+* Docker.
+* CI/CD.
+* Backup.
+* Rollback.
+* Monitoramento.
+* Alertas.
+* Health Checks.
+
+---
+
+### 12. Qualidade de Código
+
+Executar análise de:
+
+* Clean Code.
+* SOLID.
+* DRY.
+* KISS.
+* Complexidade ciclomática.
+* Código morto.
+* Arquivos não utilizados.
+* Dependências não utilizadas.
+
+---
+
+### Relatório Final
+
+Gerar:
+
+1. Nota Geral (0 a 100)
+2. Nota de Segurança
+3. Nota de Escalabilidade
+4. Nota de Performance
+5. Nota de Arquitetura
+6. Nota de Produção
+
+Criar uma tabela com:
+
+* Problema encontrado
+* Severidade
+* Impacto
+* Solução recomendada
+* Prioridade
+
+Ao final responder claramente:
+
+✅ Pronto para Produção
+
+ou
+
+❌ Não Pronto para Produção
+
+Justificar tecnicamente cada conclusão.

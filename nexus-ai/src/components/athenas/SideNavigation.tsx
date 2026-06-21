@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { 
   LayoutGrid, Users, BarChart2, Zap, Database, Shield, GraduationCap, Settings,
-  Bot, Crosshair, Target, MessageSquare, Lightbulb, Beaker, FileText, BookOpen, TrendingUp, LogOut, Sparkles, ShoppingBag, Waypoints, Activity
+  Bot, Crosshair, Target, MessageSquare, Lightbulb, Beaker, FileText, BookOpen, TrendingUp, LogOut, Sparkles, ShoppingBag, Waypoints, Activity, LayoutTemplate
 } from "lucide-react";
 
 export function SideNavigation() {
@@ -16,6 +16,7 @@ export function SideNavigation() {
     { id: "overview", label: "VISÃO GERAL", href: "/admin/nexus", icon: LayoutGrid },
     { id: "operations_center", label: "CENTRO DE OPERAÇÕES", href: "/admin/nexus/operations-center", icon: Activity },
     { id: "mother_ai", label: "IA MÃE", href: "/admin/nexus/mother-ai", icon: Sparkles },
+    { id: "mother_screens", label: "BIBLIOTECA DE TELAS", href: "/admin/nexus/mother-ai/screens", icon: LayoutTemplate },
     { id: "child_ais", label: "IA FILHAS", href: "/admin/nexus/child-ais", icon: Users },
     { id: "agents", label: "AGENTES", href: "/admin/nexus/agents", icon: Bot },
     { id: "audit", label: "AUDITORIA", href: "/admin/nexus/audit", icon: Shield },
@@ -45,7 +46,8 @@ export function SideNavigation() {
         {MENU_ITEMS.map((item) => {
           const isActive =
             pathname === item.href ||
-            (item.href === "/admin/nexus/mother-ai" && pathname.startsWith("/admin/nexus/mother-ai"));
+            (item.href === "/admin/nexus/mother-ai" && pathname.startsWith("/admin/nexus/mother-ai") && !pathname.startsWith("/admin/nexus/mother-ai/screens")) ||
+            (item.href === "/admin/nexus/mother-ai/screens" && pathname.startsWith("/admin/nexus/mother-ai/screens"));
           return (
             <Link
               key={item.id}

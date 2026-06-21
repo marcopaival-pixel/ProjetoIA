@@ -54,11 +54,12 @@ export async function coreFetchWithTls(
   };
 
   if (agent) {
-    return fetch(url, {
+    const nodeFetch = await import("node-fetch").then((m) => m.default || m);
+    return nodeFetch(url as any, {
       ...init,
       headers,
       agent,
-    } as RequestInit & { agent: HttpsAgent });
+    } as any) as unknown as Response;
   }
 
   return fetch(url, {

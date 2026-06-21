@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Mic, MicOff, Volume2, VolumeX, X, Settings } from "lucide-react";
-import { HUDAvatar } from "./hud-avatar";
+import { AvatarManager } from "./avatar-manager";
 import { ChildAIAvatar } from "@/components/children-ai/avatar";
 import type { HUDState } from "./hud-avatar";
 import { cn } from "@/lib/utils";
@@ -30,6 +30,7 @@ import { useWeather } from "@/contexts/weather-context";
 import { WeatherCondition } from "@/lib/weather";
 import { extractPartialUiText, prepareTextForSpeech, resolveSpeechText } from "@/lib/voice/speech-preprocessor";
 import { buildWakeWordList, stripWakeWords } from "@/lib/voice/wake-word-utils";
+import { toggleAvatarMode } from "@/lib/avatar";
 
 interface Message {
   role: "user" | "assistant";
@@ -264,10 +265,15 @@ export function FullScreenAssistant({
   
   const { settings, activeUserName, handleFaceDetected, isRecognizing, setActiveSpeaker } = usePresence();
   const { settings: voiceSettings } = useVoiceSettings();
-  const { uiSettings } = useUiSettings();
+  const { uiSettings, updateUiSettings } = useUiSettings();
   const showWrittenResponse = uiSettings.responseMode !== "voice_only";
   const { summonedAIs } = useChildrenAi();
   const isClientMode = Boolean(childAIId);
+
+  const handleToggleAvatarMode = useCallback(() => {
+    if (isClientMode) return;
+    updateUiSettings({ avatarMode: toggleAvatarMode(uiSettings.avatarMode) });
+  }, [isClientMode, uiSettings.avatarMode, updateUiSettings]);
   const clientWakeWords = isClientMode ? buildClientWakeWords(aiName) : [];
 
   const recognitionRef = useRef<any>(null);
@@ -1295,13 +1301,16 @@ export function FullScreenAssistant({
                     avatarConfig={avatarConfig}
                   />
                 ) : (
-                  <HUDAvatar
+                  <AvatarManager
+                    mode={uiSettings.avatarMode}
                     state={sphereState === "idle" && isListening ? "listening" : sphereState}
                     primaryColor={currentColor}
                     size="hero"
-                    showLabel={false}
                     premium
                     micLevel={micLevel}
+                    listening={isListening || sphereState === "listening"}
+                    onToggleMode={handleToggleAvatarMode}
+                    showToggle
                   />
                 )}
               </div>

@@ -51,13 +51,16 @@ test.describe("Bloqueio por inadimplência", () => {
 
     test("negativo: inadimplência simulada bloqueia escrita novamente", async ({ page, request }) => {
       await simulateBillingStatus(request, E2E_USERS.owner.email, "PAST_DUE");
-      await page.reload();
+      await page.goto("/dashboard");
       await expect(page.getByTestId("delinquency-banner")).toBeVisible();
 
       const response = await request.post("/api/marketplace/install", {
         data: { templateId: "academy" },
       });
       expect(response.status()).toBe(403);
+
+      // Limpar o estado do banco para não vazar para outros arquivos de teste
+      await simulateBillingStatus(request, E2E_USERS.owner.email, "ACTIVE");
     });
   });
 });

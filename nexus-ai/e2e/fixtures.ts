@@ -35,4 +35,23 @@ export async function simulateBillingStatus(
   expect(response.ok()).toBeTruthy();
 }
 
+export async function hideAssistantWidget(page: import("@playwright/test").Page) {
+  try {
+    await page.waitForSelector(".fixed.bottom-6.right-6", { timeout: 3000 });
+  } catch {}
+  await page.evaluate(() => {
+    const selectors = [
+      ".fixed.bottom-6.right-6",
+      ".fixed.bottom-4.right-4",
+      '[data-testid="voice-assistant-widget"]'
+    ];
+    for (const sel of selectors) {
+      const elements = document.querySelectorAll(sel);
+      elements.forEach((el) => {
+        (el as HTMLElement).style.display = "none";
+      });
+    }
+  });
+}
+
 export { E2E_USERS, E2E_ORGS };
